@@ -63,7 +63,7 @@ export function ProductVideosReels({ urls }: { urls: string[] }) {
             id="material-promocion-title"
             className="mt-2 font-heading text-[clamp(1.5rem,3vw,2.25rem)] leading-tight font-bold tracking-tight text-carbon"
           >
-            Material de promoción
+            Conoce mas el Producto
           </h2>
         </div>
         <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">

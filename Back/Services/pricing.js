@@ -10,7 +10,7 @@ const {
 const {
   resolvePrice,
   COMBO_TIPO,
-  aplicarDescuento,
+  resolveProductPrice,
   buildPriceSnapshot,
   PRODUCT_TYPES,
 } = require("./prices.js");
@@ -245,7 +245,10 @@ const resolveProduct = async (item, transaction, { allowUnavailable = false } = 
     transaction,
   });
 
-  const resultado = aplicarDescuento(price.precio, product.descuentoPorcentaje);
+  const resultado = resolveProductPrice({
+    ...product.toJSON(),
+    price: price.precio,
+  });
   const unitPrice = resultado.precioFinal;
   const snapshot = {
     ...buildPriceSnapshot(price, "product", tipo, kind),

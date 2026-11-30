@@ -469,7 +469,7 @@ cambia.
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| POST | `/api/admin/products` | Alta manual de un producto (`catalog.write`). Acepta `sku`, `name`, `price` (obligatorios), más `slug`, `description`, `cost`, `compareAtPrice`, `currency`, `stock`, `active`, `status`, `provider`, `providerSku`, `sizes`, `colors`, `destacadas`, `combo`, `descuentoPorcentaje`, `images`, `categoryIds`, `supplierId`. El `markup` se deriva de `cost` y `price`. Responde 201 con la ficha admin. |
+| POST | `/api/admin/products` | Alta manual de un producto (`catalog.write`). Acepta `sku`, `name`, `price` (obligatorios), más `slug`, `description`, `cost`, `compareAtPrice`, `currency`, `stock`, `active`, `status`, `provider`, `providerSku`, `sizes`, `colors`, `destacadas`, `combo`, `images`, `categoryIds`, `supplierId`. El `markup` se deriva de `cost` y `price`. Responde 201 con la ficha admin. |
 | GET | `/api/admin/products/suppliers` | Proveedores de catálogo activos (`catalog.write`) para el selector del alta manual. Responde `{ suppliers: [{ id, slug, name }] }`. |
 | GET | `/api/admin/products/supplier-products` | Buscador de artículos originales sin publicar (`catalog.write`); misma forma que la bandeja global, con `q`, `provider`, `page`, `limit`. |
 | POST | `/api/admin/products/:id/restore-sync` | `{ fields?: string[] }`. Quita overrides y devuelve esos campos al control del proveedor. Sin `fields`, restaura todos. |

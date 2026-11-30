@@ -106,7 +106,19 @@ const normalizeSizes = (sizes) => {
 const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
   const sku = String(patch.sku || "").trim();
   const name = String(patch.name || "").trim().slice(0, 255);
-  const price = Math.max(0, Math.round(Number(patch.price)));
+  if (
+    patch.price === undefined ||
+    patch.price === null ||
+    (typeof patch.price === "string" && patch.price.trim() === "") ||
+    patch.price === ""
+  ) {
+    throw new HttpError(400, "El precio es obligatorio");
+  }
+  const priceInput = Number(patch.price);
+  if (!Number.isFinite(priceInput) || priceInput < 0) {
+    throw new HttpError(400, "El precio debe ser un numero valido");
+  }
+  const price = Math.round(priceInput);
   const cost = Math.max(0, Math.round(Number(patch.cost) || 0));
   // Markup derivado del costo y el precio final: el admin fija los montos y el
   // backend mantiene el porcentaje coherente. Sin costo no hay base de calculo.
@@ -120,12 +132,6 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
     throw new HttpError(400, "El SKU no puede superar 100 caracteres");
   }
   if (!name) throw new HttpError(400, "El nombre es obligatorio");
-  if (patch.price === undefined || patch.price === null || patch.price === "") {
-    throw new HttpError(400, "El precio es obligatorio");
-  }
-  if (!Number.isFinite(price)) {
-    throw new HttpError(400, "El precio debe ser un numero valido");
-  }
 
   // SKU unico: es el identificador canonico de la tienda.
   const skuTaken = await Product.findOne({
@@ -173,26 +179,20 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
     : PRODUCT_STATUS.DRAFT;
   const active = patch.active === undefined ? true : Boolean(patch.active);
 
-  let descuentoPorcentaje = null;
-  if (
-    patch.descuentoPorcentaje !== undefined &&
-    patch.descuentoPorcentaje !== null &&
-    patch.descuentoPorcentaje !== ""
-  ) {
-    const parsed = Math.trunc(Number(patch.descuentoPorcentaje));
-    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
-      throw new HttpError(400, "El descuento debe estar entre 0 y 100");
-    }
-    descuentoPorcentaje = parsed;
-  }
-
+  // El porcentaje de descuento no es una entrada editable: se deriva en
+  // lectura comparando `price` con el precio original/descuento (`compareAtPrice`).
   let compareAtPrice = null;
   if (
     patch.compareAtPrice !== undefined &&
     patch.compareAtPrice !== null &&
-    patch.compareAtPrice !== ""
+    patch.compareAtPrice !== "" &&
+    !(typeof patch.compareAtPrice === "string" && patch.compareAtPrice.trim() === "")
   ) {
-    compareAtPrice = Math.max(0, Math.round(Number(patch.compareAtPrice)));
+    compareAtPrice = Number(patch.compareAtPrice);
+    if (!Number.isFinite(compareAtPrice) || compareAtPrice < 0) {
+      throw new HttpError(400, "El precio de descuento debe ser un numero valido");
+    }
+    compareAtPrice = Math.round(compareAtPrice);
   }
 
   const images = normalizeCreateImages(patch.images);
@@ -256,7 +256,7 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
           colors,
           destacadas: Boolean(patch.destacadas),
           combo: Boolean(patch.combo),
-          descuentoPorcentaje,
+          descuentoPorcentaje: null,
           manualOverrides: overrides,
           publishedAt,
           supplierId,

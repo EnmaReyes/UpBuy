@@ -7,6 +7,10 @@ import { Plus, X } from "lucide-react";
 import ParticleButton from "@/components/kokonutui/particle-button";
 import { createAdminProduct } from "@/services/admin/catalog.actions";
 import { ApiError } from "@/services/api/client";
+import {
+  calcularDescuentoPorcentaje,
+  preciosParaDescuento,
+} from "@/lib/discount";
 import type {
   AdminCategory,
   AdminCatalogSupplierOption,
@@ -25,7 +29,7 @@ export function ArticuloNuevoForm({
   // Los campos monetarios y de stock nunca aceptan negativos: el backend ya
   // los recorta a cero, aqui lo hacemos visible mientras se escribe.
   const nonNegative = (value: string) => {
-    if (value === "") return "";
+    if (value.trim() === "") return "";
     const parsed = Number(value);
     if (!Number.isFinite(parsed) || parsed < 0) return "0";
     return value;
@@ -45,7 +49,6 @@ export function ArticuloNuevoForm({
   const [destacadas, setDestacadas] = useState(false);
   const [provider, setProvider] = useState("manual");
   const [customProvider, setCustomProvider] = useState("");
-  const [descuento, setDescuento] = useState("");
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [images, setImages] = useState<string[]>([]);
   const [imageUrl, setImageUrl] = useState("");
@@ -63,6 +66,18 @@ export function ArticuloNuevoForm({
       : url;
   };
   const [error, setError] = useState<string | null>(null);
+
+  const numericPrice = price === "" ? null : Number(price);
+  const numericCompareAtPrice =
+    compareAtPrice === "" ? null : Number(compareAtPrice);
+  const { precioOriginal, precioDescuento } = preciosParaDescuento(
+    numericPrice,
+    numericCompareAtPrice,
+  );
+  const discountPercent = calcularDescuentoPorcentaje(
+    precioOriginal,
+    precioDescuento,
+  );
 
   const addImage = () => {
     const url = imageUrl.trim();
@@ -178,6 +193,17 @@ export function ArticuloNuevoForm({
       setError("SKU, nombre y precio son obligatorios.");
       return;
     }
+    if (price.trim() === "" || !Number.isFinite(Number(price)) || Number(price) < 0) {
+      setError("El precio debe ser un número válido no negativo.");
+      return;
+    }
+    if (
+      compareAtPrice !== "" &&
+      (!Number.isFinite(Number(compareAtPrice)) || Number(compareAtPrice) < 0)
+    ) {
+      setError("El precio de descuento debe ser un número válido no negativo.");
+      return;
+    }
 
     const slugClean = slug.trim().toLowerCase();
     if (slugClean && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slugClean)) {
@@ -220,7 +246,6 @@ export function ArticuloNuevoForm({
       sizes,
       colors,
       destacadas,
-      descuentoPorcentaje: descuento === "" ? null : Number(descuento),
       images,
       promotionVideos,
       categoryIds,
@@ -385,15 +410,10 @@ export function ArticuloNuevoForm({
           </label>
         ) : null}
         <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
-          Descuento %
-          <input
-            type="number"
-            min={0}
-            max={100}
-            className="h-10 rounded-lg border border-coffee/30 px-3"
-            value={descuento}
-            onChange={(e) => setDescuento(nonNegative(e.target.value))}
-          />
+          Descuento % calculado
+          <output className="h-10 rounded-lg border border-coffee/30 bg-muted px-3 tabular-nums text-muted-foreground" aria-live="polite">
+            {discountPercent}%
+          </output>
         </label>
       </div>
 

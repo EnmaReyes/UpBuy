@@ -28,6 +28,10 @@ import { StepUpDialog } from "@/components/admin/StepUpDialog";
 import { useAdminAction } from "@/components/admin/orders/useAdminAction";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { formatPrice } from "@/lib/format";
+import {
+  calcularDescuentoPorcentaje,
+  preciosParaDescuento,
+} from "@/lib/discount";
 import { ApiError } from "@/services/api/client";
 import {
   createAdminCategory,
@@ -48,7 +52,6 @@ type FormState = {
   description: string;
   price: string;
   compareAtPrice: string;
-  discount: string;
   featured: boolean;
   categoryIds: string[];
 };
@@ -70,11 +73,6 @@ function initialForm(product: AdminProduct): FormState {
       product.compareAtPrice === null || product.compareAtPrice === undefined
         ? ""
         : String(product.compareAtPrice),
-    discount:
-      product.descuentoPorcentaje === null ||
-      product.descuentoPorcentaje === undefined
-        ? ""
-        : String(product.descuentoPorcentaje),
     featured: Boolean(product.destacadas),
     categoryIds: product.categories.map((category) => category.id),
   };
@@ -141,14 +139,19 @@ export function ProductDrawer({
 
   const visible = product.status === "active" && product.active;
   const priceValue = Number(form.price);
-  const discountValue = form.discount.trim() ? Number(form.discount) : 0;
-  const finalPrice =
-    Number.isFinite(priceValue) && priceValue > 0
-      ? Math.round(
-          (priceValue * (100 - Math.min(Math.max(discountValue || 0, 0), 100))) /
-            100,
-        )
-      : 0;
+  const compareAtPriceValue = form.compareAtPrice.trim()
+    ? Number(form.compareAtPrice)
+    : null;
+  const { precioOriginal, precioDescuento } = preciosParaDescuento(
+    priceValue,
+    compareAtPriceValue,
+  );
+  // No se permite escribir el porcentaje: sale de los dos precios validados.
+  const discountValue = calcularDescuentoPorcentaje(
+    precioOriginal,
+    precioDescuento,
+  );
+  const finalPrice = Number.isFinite(priceValue) ? precioDescuento : 0;
   const cost = product.cost === null ? null : Number(product.cost);
   const margin =
     cost !== null && cost >= 0 && finalPrice > 0
@@ -240,7 +243,7 @@ export function ProductDrawer({
       setError("El nombre es obligatorio.");
       return;
     }
-    if (!Number.isFinite(priceValue) || priceValue < 0) {
+    if (!form.price.trim() || !Number.isFinite(priceValue) || priceValue < 0) {
       setError("El precio debe ser un número mayor o igual a cero.");
       return;
     }
@@ -254,15 +257,6 @@ export function ProductDrawer({
       }
     }
 
-    let discount: number | null = null;
-    if (form.discount.trim()) {
-      discount = Math.trunc(Number(form.discount));
-      if (!Number.isFinite(discount) || discount < 0 || discount > 100) {
-        setError("El descuento debe estar entre 0 y 100.");
-        return;
-      }
-    }
-
     await run(async () => {
       let updated = await updateAdminProduct(product.id, {
         name,
@@ -270,7 +264,6 @@ export function ProductDrawer({
         price: Math.round(priceValue),
         compareAtPrice:
           compareAtPrice === null ? null : Math.round(compareAtPrice),
-        descuentoPorcentaje: discount,
         destacadas: form.featured,
         categoryIds: form.categoryIds,
         promotionVideos,
@@ -440,22 +433,15 @@ export function ProductDrawer({
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="product-discount" className={labelClass}>
-                        Descuento (%)
+                        Descuento (%) calculado
                       </label>
-                      <input
+                      <output
                         id="product-discount"
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        max={100}
-                        step={1}
-                        value={form.discount}
-                        onChange={(event) =>
-                          update("discount", event.target.value)
-                        }
-                        disabled={!canWrite || locked}
-                        className={`${fieldClass} mt-1 tabular-nums`}
-                      />
+                        className={`${fieldClass} mt-1 block bg-muted text-muted-foreground tabular-nums`}
+                        aria-live="polite"
+                      >
+                        {discountValue}%
+                      </output>
                     </div>
                     <div className="flex items-end">
                       <label className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm text-carbon has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">

@@ -66,6 +66,39 @@ const normalizarDescuentoPorcentaje = (value) => {
   return parsed;
 };
 
+// Calcula el porcentaje REAL comparando el precio original con el precio final.
+// No confia en un porcentaje escrito a mano: si no hay datos validos o no hay
+// ahorro, el descuento es 0. Los precios del catalogo son enteros en COP.
+const calcularDescuentoPorcentaje = (precioOriginal, precioDescuento) => {
+  if (
+    precioOriginal === null ||
+    precioOriginal === undefined ||
+    precioDescuento === null ||
+    precioDescuento === undefined ||
+    (typeof precioOriginal === "string" && precioOriginal.trim() === "") ||
+    (typeof precioDescuento === "string" && precioDescuento.trim() === "")
+  ) {
+    return 0;
+  }
+
+  const original = Number(precioOriginal);
+  const descuento = Number(precioDescuento);
+
+  if (
+    !Number.isFinite(original) ||
+    !Number.isFinite(descuento) ||
+    original <= 0 ||
+    descuento < 0
+  ) {
+    return 0;
+  }
+
+  const porcentaje = ((original - descuento) / original) * 100;
+  if (!Number.isFinite(porcentaje)) return 0;
+
+  return Math.min(100, Math.max(0, Math.round(porcentaje)));
+};
+
 const aplicarDescuento = (precioBase, descuentoPorcentaje) => {
   const pct = normalizarDescuentoPorcentaje(descuentoPorcentaje);
   const precioOriginal =
@@ -87,7 +120,58 @@ const aplicarDescuento = (precioBase, descuentoPorcentaje) => {
   return {
     precioOriginal,
     precioFinal,
-    descuentoPorcentaje: pct,
+    descuentoPorcentaje: calcularDescuentoPorcentaje(
+      precioOriginal,
+      precioFinal,
+    ),
+    descuentoUnitario: Math.max(precioOriginal - precioFinal, 0),
+  };
+};
+
+// Resuelve la forma publica y la usada en checkout desde los dos precios reales.
+// `compareAtPrice` puede representar el precio original antes del descuento o el
+// precio ya descontado; en ambos casos se devuelve original + precio final.
+// `descuentoPorcentaje` no es una entrada editable y se recalcula siempre.
+const resolveProductPrice = (product = {}) => {
+  const numeroPrecio = (value) => {
+    if (
+      value === null ||
+      value === undefined ||
+      (typeof value === "string" && value.trim() === "")
+    ) {
+      return null;
+    }
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed) : null;
+  };
+
+  const precioBase = numeroPrecio(product.price) ?? 0;
+  const precioComparado = numeroPrecio(product.compareAtPrice);
+  let precioOriginal = precioBase;
+  let precioFinal = precioBase;
+
+  if (precioComparado !== null) {
+    if (precioComparado > precioBase) {
+      // Modelo habitual: precio ya descontado + precio original tachado.
+      precioOriginal = precioComparado;
+      precioFinal = precioBase;
+    } else if (precioComparado < precioBase) {
+      // Tambien se acepta precio original + precio de descuento.
+      precioOriginal = precioBase;
+      precioFinal = precioComparado;
+    }
+  }
+
+  precioFinal = Math.max(0, precioFinal);
+  precioOriginal = Math.max(precioFinal, precioOriginal);
+
+  return {
+    precioOriginal,
+    precioFinal,
+    descuentoPorcentaje: calcularDescuentoPorcentaje(
+      precioOriginal,
+      precioFinal,
+    ),
     descuentoUnitario: Math.max(precioOriginal - precioFinal, 0),
   };
 };
@@ -108,6 +192,8 @@ module.exports = {
   suggestedPrice,
   resolvePrice,
   normalizarDescuentoPorcentaje,
+  calcularDescuentoPorcentaje,
   aplicarDescuento,
+  resolveProductPrice,
   buildPriceSnapshot,
 };

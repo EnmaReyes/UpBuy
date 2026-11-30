@@ -1193,7 +1193,6 @@ export type AdminProductCreatePayload = {
   colors?: string[];
   destacadas?: boolean;
   combo?: boolean;
-  descuentoPorcentaje?: number | null;
   images?: string[];
   promotionVideos?: string[];
   categoryIds?: string[];

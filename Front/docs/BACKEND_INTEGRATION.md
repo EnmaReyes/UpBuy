@@ -385,7 +385,7 @@ Tabla `products`. La respuesta pública **no** incluye `cost` ni `markup`.
   price: number;                  // precio final COP (con descuento aplicado)
   priceBase: number;              // precio antes del descuento
   compareAtPrice: number | null;  // precio "antes"
-  discountPercent: number;        // 0 si no hay descuento
+  discountPercent: number;        // calculado: ((precio original - precio final) / precio original) * 100; 0 si no hay descuento
   currency: "COP";
   stock: number;                  // unidades reales
   available: boolean;             // active && stock > 0

@@ -16,7 +16,7 @@ const {
   PRODUCT_STATUS,
   PRODUCT_STATUS_VALUES,
 } = require("../../DataBase/models/enums.js");
-const { aplicarDescuento } = require("../prices.js");
+const { resolveProductPrice } = require("../prices.js");
 const { isVisible } = require("./visibility.service.js");
 const { unitsSoldOrderExpression } = require("./bestSellers.service.js");
 const {
@@ -39,10 +39,7 @@ const toArray = (value) => (Array.isArray(value) ? value : []);
 // Forma publica del producto: sin cost ni markup.
 const publicShape = (product, extra = {}) => {
   const json = product.toJSON ? product.toJSON() : product;
-  const resultado = aplicarDescuento(
-    Number(json.price) || 0,
-    json.descuentoPorcentaje,
-  );
+  const resultado = resolveProductPrice(json);
 
   return {
     id: json.id,
@@ -86,6 +83,39 @@ const categoryInclude = (where) => ({
   ...(where ? { where } : {}),
 });
 
+// Los slugs de categoria son `[a-z0-9-]` (ver `slugify` en
+// `categories.service.js`). Se normaliza la entrada y se valida el patron
+// antes de construir el `WHERE`, para no romper la SQL ni filtrar por
+// slugs que no pueden existir.
+const CATEGORY_SLUG_RE = /^[a-z0-9-]+$/;
+const normalizeCategorySlug = (value) => {
+  const slug = String(value || "").trim().toLowerCase();
+  return slug && CATEGORY_SLUG_RE.test(slug) ? slug : null;
+};
+
+// Filtra por categoria con `EXISTS` en vez de un JOIN sobre `product_categories`.
+// Un producto puede estar en varias categorias: con JOIN se duplicarian filas y
+// `LIMIT`/`OFFSET`/`COUNT` dejarian de contar productos. `EXISTS` no multiplica
+// filas, es mas barato y permite paginar y contar sobre `products`.
+const categoryExistsCondition = (slug) =>
+  literal(
+    `EXISTS (
+      SELECT 1
+        FROM product_categories pc
+        JOIN categories c ON c.id = pc."categoryId"
+       WHERE pc."productId" = "Product"."id"
+         AND c.slug = '${slug}'
+    )`,
+  );
+
+// Acepta `true`, `1` y `"1"`/`"true"`. El frontend manda `"1"`/`"true"`.
+const isTruthyFlag = (value) =>
+  value === true ||
+  value === 1 ||
+  value === "1" ||
+  value === "true" ||
+  value === "TRUE";
+
 const listPublished = async ({
   q,
   category,
@@ -107,18 +137,26 @@ const listPublished = async ({
   if (search) {
     where.name = { [Op.iLike]: `%${search}%` };
   }
-  if (featured === true || featured === "true") {
+  if (isTruthyFlag(featured)) {
     where.destacadas = true;
   }
-  if (onlyNew === true || onlyNew === "true" || onlyNew === "1") {
-    where[Op.and] = [
+
+  const andConditions = [];
+  if (isTruthyFlag(onlyNew)) {
+    andConditions.push(
       literal(
         `COALESCE("Product"."publishedAt", "Product"."createdAt") >= NOW() - INTERVAL '${NEW_ARRIVAL_WINDOW_DAYS} days'`,
       ),
-    ];
+    );
   }
-
-  const include = [categoryInclude(category ? { slug: String(category) } : null)];
+  // Filtro por categoria sin JOIN: no duplica productos en `products`.
+  const categorySlug = normalizeCategorySlug(category);
+  if (categorySlug) {
+    andConditions.push(categoryExistsCondition(categorySlug));
+  }
+  if (andConditions.length > 0) {
+    where[Op.and] = andConditions;
+  }
 
   // `best_sellers` ordena por unidades vendidas (90 dias); si no hay ventas
   // cae al orden editorial: destacadas y luego las mas recientes.
@@ -134,15 +172,35 @@ const listPublished = async ({
           ["createdAt", "DESC"],
         ];
 
-  const { rows, count } = await Product.findAndCountAll({
+  // Consulta en dos pasos. La paginacion y el `COUNT` se calculan sobre
+  // `products` SIN joins (no hay filas duplicadas por categoria), y luego se
+  // recuperan los productos completos + sus categorias por id, restaurando el
+  // orden. Asi `total`, `limit`/`offset` y el numero de productos por pagina
+  // son correctos aunque un producto tenga varias categorias. (Antes:
+  // `findAndCountAll` con `subQuery: false` + JOIN N:M aplicaba `LIMIT`/
+  // `OFFSET` sobre filas crudas y perdia productos.)
+  const idRows = await Product.findAll({
     where,
-    include,
+    attributes: ["id"],
     order,
     limit: safeLimit,
     offset: safeOffset,
-    distinct: true,
     subQuery: false,
+    raw: true,
   });
+  const ids = idRows.map((row) => row.id);
+
+  const total = await Product.count({ where, distinct: true, col: "id" });
+
+  let rows = [];
+  if (ids.length > 0) {
+    const fetched = await Product.findAll({
+      where: { id: ids },
+      include: [categoryInclude()],
+    });
+    const byId = new Map(fetched.map((row) => [row.id, row]));
+    rows = ids.map((id) => byId.get(id)).filter(Boolean);
+  }
 
   // Colores en una sola consulta para toda la pagina (no N+1).
   const colorsByProduct = await colorsBySupplierProduct(
@@ -155,7 +213,7 @@ const listPublished = async ({
         colors: colorsByProduct.get(row.supplierProductId) || [],
       }),
     ),
-    total: count,
+    total,
     limit: safeLimit,
     offset: safeOffset,
   };
@@ -278,17 +336,16 @@ const listAdmin = async ({
   return {
     products: rows.map((row) => {
       const json = row.toJSON ? row.toJSON() : row;
-      // `price` es el precio base; `precio` es el que se cobra (con el
-      // descuento del producto). El panel de ventas necesita el que se cobra.
-      const resultado = aplicarDescuento(
-        Number(json.price) || 0,
-        json.descuentoPorcentaje,
-      );
+      // `price` es el precio base; `precio` es el que se cobra. El descuento
+      // se recalcula a partir de los precios, nunca se confia en el porcentaje.
+      const resultado = resolveProductPrice(json);
 
       return {
         ...json,
         precio: resultado.precioFinal,
         precioOriginal: resultado.precioOriginal,
+        descuentoPorcentaje: resultado.descuentoPorcentaje,
+        discountPercent: resultado.descuentoPorcentaje,
         available: Boolean(row.active) && Number(row.stock) > 0,
       };
     }),
@@ -376,8 +433,14 @@ const getAdmin = async (id) => {
     include: [categoryInclude(), { model: ProductImage, as: "gallery" }],
   });
   if (!product) throw new HttpError(404, "Producto no encontrado");
+  const json = product.toJSON();
+  const resultado = resolveProductPrice(json);
   return {
-    ...product.toJSON(),
+    ...json,
+    precio: resultado.precioFinal,
+    precioOriginal: resultado.precioOriginal,
+    descuentoPorcentaje: resultado.descuentoPorcentaje,
+    discountPercent: resultado.descuentoPorcentaje,
     available: Boolean(product.active) && Number(product.stock) > 0,
   };
 };
@@ -386,9 +449,35 @@ const getAdmin = async (id) => {
 // manualOverrides para que la sincronizacion NO los pise.
 const EDITABLE = {
   cost: (value) => Math.max(0, Math.round(Number(value) || 0)),
-  price: (value) => Math.max(0, Math.round(Number(value) || 0)),
-  compareAtPrice: (value) =>
-    value === null || value === "" ? null : Math.max(0, Math.round(Number(value) || 0)),
+  price: (value) => {
+    if (
+      value === null ||
+      value === undefined ||
+      value === "" ||
+      (typeof value === "string" && value.trim() === "")
+    ) {
+      throw new HttpError(400, "El precio es obligatorio");
+    }
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      throw new HttpError(400, "El precio debe ser un numero valido");
+    }
+    return Math.round(parsed);
+  },
+  compareAtPrice: (value) => {
+    if (
+      value === null ||
+      value === "" ||
+      (typeof value === "string" && value.trim() === "")
+    ) {
+      return null;
+    }
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      throw new HttpError(400, "El precio de descuento debe ser un numero valido");
+    }
+    return Math.round(parsed);
+  },
   name: (value) => String(value || "").trim().slice(0, 255),
   description: (value) => (value ? String(value).trim() : null),
   active: (value) => Boolean(value),
@@ -411,14 +500,6 @@ const EDITABLE = {
           .slice(0, 10)
       : [],
   providerSku: (value) => (value ? String(value).trim().slice(0, 100) : null),
-  descuentoPorcentaje: (value) => {
-    if (value === null || value === "") return null;
-    const parsed = Math.trunc(Number(value));
-    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
-      throw new HttpError(400, "El descuento debe estar entre 0 y 100");
-    }
-    return parsed;
-  },
 };
 
 // Slug publico: definicion unica compartida con el alta manual.

@@ -19,7 +19,6 @@ export type UpdateAdminProductPayload = {
   description?: string | null;
   price?: number;
   compareAtPrice?: number | null;
-  descuentoPorcentaje?: number | null;
   destacadas?: boolean;
   categoryIds?: string[];
   promotionVideos?: string[];

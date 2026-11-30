@@ -161,6 +161,9 @@ const Product = sequelize.define(
       defaultValue: null,
       validate: { min: 0, max: 100 },
     },
+    // Legado derivado: NO se acepta como entrada editable. El porcentaje se
+    // recalcula desde `price`, `compareAtPrice` y los precios resueltos.
+    // `descuentoPorcentaje` se mantiene en DB por compatibilidad con datos viejos.
     // Marcas de personalizacion del administrador. La sincronizacion del
     // catalogo NO pisa los campos marcados aqui.
     //   { price: true, name: true, images: true, category: true, active: true }

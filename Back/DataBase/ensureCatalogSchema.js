@@ -532,6 +532,23 @@ const applySchema = async (transaction, state) => {
     `CREATE INDEX IF NOT EXISTS products_active_idx ON products (active)`,
     { transaction },
   );
+  // Filtrado + orden del catalogo publico (listPublished): status/active +
+  // destacadas + createdAt. Reduce scans al paginar por categoria/destacados.
+  await sequelize.query(
+    `CREATE INDEX IF NOT EXISTS products_status_active_idx
+       ON products (status, active)`,
+    { transaction },
+  );
+  await sequelize.query(
+    `CREATE INDEX IF NOT EXISTS products_destacadas_idx
+       ON products (destacadas)`,
+    { transaction },
+  );
+  await sequelize.query(
+    `CREATE INDEX IF NOT EXISTS products_active_destacadas_created_idx
+       ON products (status, active, destacadas, "createdAt" DESC)`,
+    { transaction },
+  );
   await sequelize.query(
     `CREATE INDEX IF NOT EXISTS products_uid_idx ON products (uid)`,
     { transaction },

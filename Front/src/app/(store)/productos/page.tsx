@@ -51,11 +51,21 @@ export default async function ProductosPage({ searchParams }: ProductosPageProps
   const page = Math.max(1, Number(params.pagina) || 1);
   const offset = (page - 1) * PAGE_SIZE;
 
-  const [categoriesResult, productsResult] = await Promise.allSettled([
-    listCategories(),
+  // Categorias primero: se valida el `categoria` recibido contra la lista real
+  // antes de pedir productos. Si el slug no existe (o no hay categoria), se
+  // trata como "Todo" y NO se filtra por una categoria inexistente.
+  const categories: Category[] = await listCategories().catch(() => []);
+  const activeCategory = categorySlug
+    ? categories.find(
+        (category) => category.slug === categorySlug.toLowerCase(),
+      )
+    : undefined;
+  const appliedCategorySlug = activeCategory?.slug ?? null;
+
+  const [productsResult] = await Promise.allSettled([
     listProducts({
       q: q ?? undefined,
-      category: categorySlug ?? undefined,
+      category: appliedCategorySlug ?? undefined,
       featured: featured || undefined,
       onlyNew: onlyNew || undefined,
       sort: bestSellers ? "best_sellers" : undefined,
@@ -63,12 +73,6 @@ export default async function ProductosPage({ searchParams }: ProductosPageProps
       offset,
     }),
   ]);
-
-  const categories: Category[] =
-    categoriesResult.status === "fulfilled" ? categoriesResult.value : [];
-  const activeCategory = categorySlug
-    ? categories.find((category) => category.slug === categorySlug)
-    : undefined;
 
   const buildCategoryHref = (slug?: string) => {
     const query = new URLSearchParams();
@@ -131,14 +135,14 @@ export default async function ProductosPage({ searchParams }: ProductosPageProps
               aria-label="Filtrar por categoría"
               className="mb-8 flex flex-wrap gap-2"
             >
-              <CategoryPill href={buildCategoryHref()} active={!activeCategory}>
+              <CategoryPill href={buildCategoryHref()} active={!appliedCategorySlug}>
                 Todo
               </CategoryPill>
               {categories.map((category) => (
                 <CategoryPill
                   key={category.id}
                   href={buildCategoryHref(category.slug)}
-                  active={activeCategory?.slug === category.slug}
+                  active={appliedCategorySlug === category.slug}
                 >
                   {category.name}
                 </CategoryPill>
@@ -160,7 +164,7 @@ export default async function ProductosPage({ searchParams }: ProductosPageProps
                 total={productsResult.value.total}
                 activeCategoryName={activeCategory?.name ?? null}
                 q={q}
-                categorySlug={categorySlug}
+                categorySlug={appliedCategorySlug}
                 featured={featured}
                 onlyNew={onlyNew}
                 bestSellers={bestSellers}
@@ -184,7 +188,7 @@ export default async function ProductosPage({ searchParams }: ProductosPageProps
                 <CatalogEmpty
                   title="No encontramos productos"
                   description={
-                    q || featured || onlyNew || bestSellers || categorySlug
+                    q || featured || onlyNew || bestSellers || appliedCategorySlug
                       ? "Prueba con otros filtros o revisa la colección completa."
                       : "Todavía no hay productos publicados. Estamos preparando la primera colección."
                   }
@@ -197,7 +201,7 @@ export default async function ProductosPage({ searchParams }: ProductosPageProps
                 total={productsResult.value.total}
                 query={{
                   q: q ?? undefined,
-                  categoria: categorySlug ?? undefined,
+                  categoria: appliedCategorySlug ?? undefined,
                   destacados: featured ? "1" : undefined,
                   nuevos: onlyNew ? "1" : undefined,
                   mas_vendidos: bestSellers ? "1" : undefined,
