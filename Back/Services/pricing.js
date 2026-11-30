@@ -118,6 +118,39 @@ const resolveProduct = async (item, transaction, { allowUnavailable = false } = 
   let color = null;
   let variant = null;
 
+  if (variations.length === 0) {
+    // Producto sin variaciones (alta manual): color simple contra `products.colors`.
+    // Sin color guardado no se pide; si hay lista, la seleccion debe ser valida.
+    const availableColors = toArray(product.colors)
+      .map((c) => String(c ?? "").trim())
+      .filter(Boolean);
+    if (availableColors.length > 0) {
+      const matchedColor = requestedColor
+        ? availableColors.find(
+            (option) =>
+              normalizeAttributeValue(option) ===
+              normalizeAttributeValue(requestedColor),
+          ) || null
+        : null;
+      if (!allowUnavailable) {
+        if (!product.combo && !requestedColor) {
+          throw new HttpError(400, `Selecciona un color para "${product.name}"`);
+        }
+        if (!product.combo && requestedColor && !matchedColor) {
+          throw new HttpError(
+            400,
+            `El color "${requestedColor}" no está disponible para "${product.name}"`,
+          );
+        }
+      }
+      // Se guarda el texto canonico de la lista; si no coincide se conserva lo pedido.
+      color = matchedColor || requestedColor || null;
+    } else if (requestedColor) {
+      // Color informado sin lista de colores: snapshot informativo, no se valida.
+      color = requestedColor;
+    }
+  }
+
   if (variations.length > 0) {
     const colors = colorsFromVariations(variations);
     const requiresColor = colors.length > 0;

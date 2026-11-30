@@ -492,6 +492,7 @@ const applySchema = async (transaction, state) => {
       provider VARCHAR(30) NOT NULL DEFAULT 'manual',
       "providerSku" VARCHAR(100),
       sizes JSONB NOT NULL DEFAULT '[]'::jsonb,
+      colors JSONB NOT NULL DEFAULT '[]'::jsonb,
       destacadas BOOLEAN NOT NULL DEFAULT false,
       combo BOOLEAN NOT NULL DEFAULT false,
       "descuentoPorcentaje" INTEGER,
@@ -505,6 +506,10 @@ const applySchema = async (transaction, state) => {
   );
   await sequelize.query(
     `ALTER TABLE products ADD COLUMN IF NOT EXISTS "promotionVideos" JSONB NOT NULL DEFAULT '[]'::jsonb`,
+    { transaction },
+  );
+  await sequelize.query(
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS colors JSONB NOT NULL DEFAULT '[]'::jsonb`,
     { transaction },
   );
   await sequelize.query(

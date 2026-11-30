@@ -529,7 +529,14 @@ Reglas del backend:
 - Precio, descuento, stock y total se resuelven siempre en el servidor.
 - `shipping` es opcional: si falta, se completa con el perfil y la dirección
   principal. El pedido congela `addressSnapshot`.
-- `shippingCost` es 0 y `shippingZone` "nacional" (tarifa fija pendiente).
+- **Envío (nacional plano).** `shippingCost` lo calcula el backend
+  (`Services/shippingService.js`); el cliente NO puede enviarlo ni alterarlo:
+  - subtotal < 120.000 COP → `shippingCost = 30.000`.
+  - subtotal >= 120.000 COP → `shippingCost = 0` (envío gratis).
+  - No depende de ciudad, departamento, zona ni distancia. `shippingZone` es
+    siempre `"nacional"`.
+  - `total = subtotal - descuento + shippingCost`. El envío se cobra en Wompi
+    sobre `order.total`.
 - `estimatedDeliveryDays` = 5 hábiles (nacional).
 - Errores: 403 `{ code: "PROFILE_INCOMPLETE", missing[] }`, 400 (talla o
   cantidad), 409 (producto agotado) y el resto como texto.

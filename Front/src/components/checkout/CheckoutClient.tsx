@@ -8,6 +8,11 @@ import { useCart } from "@/context/cart-context";
 import { createOrder } from "@/services/orders";
 import { ApiError } from "@/services/api/client";
 import { formatPrice } from "@/lib/format";
+import {
+  SHIPPING_FREE_THRESHOLD,
+  SHIPPING_STANDARD_COST,
+  calculateShippingPreview,
+} from "@/lib/shipping";
 import type { Address, Profile } from "@/types/auth";
 import { Field, FormMessage } from "@/components/auth/fields";
 import SlideToConfirm from "@/components/kokonutui/slide-to-confirm";
@@ -24,6 +29,11 @@ export function CheckoutClient({
 }) {
   const router = useRouter();
   const { items, hydrated, subtotal, clear } = useCart();
+  // Previsualización del envío; el backend recalcula y valida al crear el
+  // pedido y es quien cobra el total real (subtotal + envío). No se envía nada
+  // de envío ni de total al backend.
+  const shipping = calculateShippingPreview(subtotal);
+  const estimatedTotal = subtotal + shipping.shippingCost;
 
   const defaultId =
     addresses.find((address) => address.isDefault)?.id ?? addresses[0]?.id ?? null;
@@ -357,20 +367,44 @@ export function CheckoutClient({
             </div>
             <div className="flex items-center justify-between">
               <dt className="text-muted-foreground">Envío</dt>
-              <dd className="font-semibold text-terracotta-deep">
-                Gratis
+              <dd
+                className={
+                  shipping.shippingFree
+                    ? "font-semibold text-terracotta-deep"
+                    : "font-semibold text-carbon [font-variant-numeric:tabular-nums]"
+                }
+              >
+                {shipping.shippingFree
+                  ? "Gratis"
+                  : formatPrice(shipping.shippingCost)}
               </dd>
             </div>
           </dl>
+
+          <p
+            className={`mt-3 text-xs leading-relaxed ${
+              shipping.shippingFree ? "text-terracotta-deep" : "text-muted-foreground"
+            }`}
+          >
+            {shipping.shippingFree
+              ? "¡Tienes envío gratis!"
+              : `Te faltan ${formatPrice(shipping.remaining)} para envío gratis.`}
+          </p>
 
           <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
             <span className="font-heading text-base font-semibold text-carbon">
               Total estimado
             </span>
             <span className="font-heading text-lg font-bold text-carbon [font-variant-numeric:tabular-nums]">
-              {formatPrice(subtotal)}
+              {formatPrice(estimatedTotal)}
             </span>
           </div>
+
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+            Envío nacional plano: {formatPrice(SHIPPING_STANDARD_COST)}; gratis
+            desde {formatPrice(SHIPPING_FREE_THRESHOLD)}. El total definitivo
+            lo confirma el servidor al crear el pedido.
+          </p>
         </div>
       </aside>
     </form>

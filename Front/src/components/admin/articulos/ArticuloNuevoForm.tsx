@@ -51,6 +51,10 @@ export function ArticuloNuevoForm({
   const [imageUrl, setImageUrl] = useState("");
   const [promotionVideos, setPromotionVideos] = useState<string[]>([]);
   const [videoUrl, setVideoUrl] = useState("");
+  const [sizes, setSizes] = useState<string[]>([]);
+  const [sizeInput, setSizeInput] = useState("");
+  const [colors, setColors] = useState<string[]>([]);
+  const [colorInput, setColorInput] = useState("");
 
   const toPlayableUrl = (url: string) => {
     const match = url.match(/drive\.google\.com\/file\/d\/([^/]+)/);
@@ -112,6 +116,62 @@ export function ArticuloNuevoForm({
     );
   };
 
+  // Comparacion de duplicados sin tildes ni mayusculas; se conserva el texto original.
+  const dedupeKey = (value: string) =>
+    value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase();
+
+  const addSize = () => {
+    const value = sizeInput.trim();
+    if (!value) return;
+    if (value.length > 40) {
+      setError("Cada talla admite hasta 40 caracteres.");
+      return;
+    }
+    if (sizes.some((s) => dedupeKey(s) === dedupeKey(value))) {
+      setError("Esa talla ya está agregada.");
+      return;
+    }
+    if (sizes.length >= 50) {
+      setError("El maximo es 50 tallas.");
+      return;
+    }
+    setError(null);
+    setSizes((prev) => [...prev, value]);
+    setSizeInput("");
+  };
+
+  const removeSize = (idx: number) => {
+    setSizes((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const addColor = () => {
+    const value = colorInput.trim();
+    if (!value) return;
+    if (value.length > 40) {
+      setError("Cada color admite hasta 40 caracteres.");
+      return;
+    }
+    if (colors.some((c) => dedupeKey(c) === dedupeKey(value))) {
+      setError("Ese color ya está agregado.");
+      return;
+    }
+    if (colors.length >= 50) {
+      setError("El maximo es 50 colores.");
+      return;
+    }
+    setError(null);
+    setColors((prev) => [...prev, value]);
+    setColorInput("");
+  };
+
+  const removeColor = (idx: number) => {
+    setColors((prev) => prev.filter((_, i) => i !== idx));
+  };
+
   const submit = async () => {
     setError(null);
     if (!sku.trim() || !name.trim() || price === "") {
@@ -121,7 +181,7 @@ export function ArticuloNuevoForm({
 
     const slugClean = slug.trim().toLowerCase();
     if (slugClean && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slugClean)) {
-      setError("El slug solo admite minúsculas, números y guiones.");
+      setError("La URL pública legible solo admite minúsculas, números y guiones.");
       return;
     }
 
@@ -157,6 +217,8 @@ export function ArticuloNuevoForm({
       status,
       provider: providerFinal,
       supplierId,
+      sizes,
+      colors,
       destacadas,
       descuentoPorcentaje: descuento === "" ? null : Number(descuento),
       images,
@@ -193,7 +255,7 @@ export function ArticuloNuevoForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
-          SKU *
+          ID interno único (SKU) *
           <input
             className="h-10 rounded-lg border border-coffee/30 px-3"
             value={sku}
@@ -219,12 +281,17 @@ export function ArticuloNuevoForm({
           />
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
-          Slug
+          URL pública legible
           <input
             className="h-10 rounded-lg border border-coffee/30 px-3"
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
+            placeholder="camisa-algodon-m"
+            aria-describedby="slug-ayuda"
           />
+          <span id="slug-ayuda" className="text-xs font-normal text-coffee-deep">
+            Genera la página /producto/… ; minúsculas, números y guiones. Opcional.
+          </span>
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
           Precio *
@@ -248,7 +315,7 @@ export function ArticuloNuevoForm({
           />
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
-          Precio de referencia
+          Precio para Descuento
           <input
             type="number"
             min={0}
@@ -329,6 +396,106 @@ export function ArticuloNuevoForm({
           />
         </label>
       </div>
+
+      <fieldset className="flex flex-col gap-4 rounded-xl border border-coffee/20 p-4">
+        <legend className="px-1 text-sm font-semibold text-carbon">Variables</legend>
+
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium text-carbon">Tallas</span>
+          <div className="flex gap-2">
+            <input
+              className="h-10 flex-1 rounded-lg border border-coffee/30 px-3"
+              value={sizeInput}
+              onChange={(e) => setSizeInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addSize();
+                }
+              }}
+              placeholder="S, M, L, XL, 36, 38…"
+              maxLength={40}
+              aria-label="Nueva talla"
+            />
+            <button
+              type="button"
+              onClick={addSize}
+              className="inline-flex h-10 items-center gap-1 rounded-lg bg-carbon px-3 text-cream"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" /> Agregar
+            </button>
+          </div>
+          <p className="text-xs text-coffee-deep">
+            Si agregas tallas, el cliente deberá elegir una antes de comprar.
+          </p>
+          <ul className="flex flex-wrap gap-2">
+            {sizes.map((s, i) => (
+              <li
+                key={`${s}-${i}`}
+                className="inline-flex items-center gap-1 rounded-full border border-coffee/30 px-3 py-1 text-xs text-carbon"
+              >
+                {s}
+                <button
+                  type="button"
+                  onClick={() => removeSize(i)}
+                  aria-label={`Eliminar talla ${s}`}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full text-coffee-deep transition-colors hover:bg-terracotta/10 hover:text-terracotta focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:outline-none"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium text-carbon">Colores</span>
+          <div className="flex gap-2">
+            <input
+              className="h-10 flex-1 rounded-lg border border-coffee/30 px-3"
+              value={colorInput}
+              onChange={(e) => setColorInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addColor();
+                }
+              }}
+              placeholder="Negro, blanco, verde oliva…"
+              maxLength={40}
+              aria-label="Nuevo color"
+            />
+            <button
+              type="button"
+              onClick={addColor}
+              className="inline-flex h-10 items-center gap-1 rounded-lg bg-carbon px-3 text-cream"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" /> Agregar
+            </button>
+          </div>
+          <p className="text-xs text-coffee-deep">
+            Si agregas colores, el cliente deberá elegir uno antes de comprar.
+          </p>
+          <ul className="flex flex-wrap gap-2">
+            {colors.map((c, i) => (
+              <li
+                key={`${c}-${i}`}
+                className="inline-flex items-center gap-1 rounded-full border border-coffee/30 px-3 py-1 text-xs text-carbon"
+              >
+                {c}
+                <button
+                  type="button"
+                  onClick={() => removeColor(i)}
+                  aria-label={`Eliminar color ${c}`}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full text-coffee-deep transition-colors hover:bg-terracotta/10 hover:text-terracotta focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:outline-none"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </fieldset>
 
       <div className="flex flex-wrap gap-4">
         <label className="inline-flex items-center gap-2 text-sm text-carbon">

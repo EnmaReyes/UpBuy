@@ -1155,6 +1155,7 @@ export type AdminProduct = {
   gallery: AdminProductImage[];
   categories: AdminProductCategory[];
   sizes?: string[];
+  colors?: string[];
   provider: string | null;
   providerSku: string | null;
   supplierId: string | null;
@@ -1189,6 +1190,7 @@ export type AdminProductCreatePayload = {
   provider?: string;
   providerSku?: string | null;
   sizes?: string[];
+  colors?: string[];
   destacadas?: boolean;
   combo?: boolean;
   descuentoPorcentaje?: number | null;

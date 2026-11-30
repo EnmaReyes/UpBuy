@@ -44,6 +44,7 @@ const HttpError = require("../Utils/HttpError.js");
 const { createLogger } = require("../Utils/logger.js");
 const { assertUuid } = require("../Utils/ids.js");
 const { STOCK_RESERVATION_ENABLED } = require("../config.js");
+const { calculateShipping } = require("./shippingService.js");
 
 const log = createLogger("orders");
 
@@ -451,14 +452,14 @@ const createOrderCore = async ({
     let shippingZone = "nacional";
 
     if (!isPickup) {
-      // Tarifa de envío simple: zona nacional fija.
-      // Se puede extender con cálculo por distancia desde la bodega.
-      shippingCost = 0;
-      shippingZone = "nacional";
+      // Envio centralizado: nacional plano, solo depende del subtotal.
+      const { shippingCost: calculatedShippingCost } = calculateShipping(subtotal);
+      shippingCost = calculatedShippingCost;
+      // shippingZone se conserva en "nacional" por compatibilidad.
     }
 
     // Snapshot del plazo prometido. En recogida (pickup) no hay envío, por
-    // eso queda null. Zona nacional = 10 días hábiles.
+    // eso queda null. Cobertura nacional = 5 días hábiles.
     const estimatedDeliveryDays = isPickup
       ? null
       : DELIVERY_DAYS.NACIONAL;
@@ -769,7 +770,11 @@ const previewManualOrder = async ({
 
   const discount = parseDiscount(manualDiscount, subtotal);
   const discountTotal = computedDiscount + discount;
-  const shippingCost = 0;
+  let shippingCost = 0;
+  if (deliveryType !== "pickup") {
+    const { shippingCost: calculatedShippingCost } = calculateShipping(subtotal);
+    shippingCost = calculatedShippingCost;
+  }
   const total = subtotal - discount + shippingCost;
 
   if (total < 0) {
@@ -1112,3 +1117,4 @@ module.exports = {
   validateShipping,
   validateManualShipping,
 };
+

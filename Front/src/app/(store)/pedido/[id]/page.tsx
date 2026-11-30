@@ -137,7 +137,17 @@ export default async function OrderPage({ params }: OrderPageProps) {
                 ) : null}
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Envío</dt>
-                  <dd className="font-semibold text-terracotta-deep">Gratis</dd>
+                  <dd
+                    className={
+                      order.shippingCost > 0
+                        ? "font-semibold text-carbon [font-variant-numeric:tabular-nums]"
+                        : "font-semibold text-terracotta-deep"
+                    }
+                  >
+                    {order.shippingCost > 0
+                      ? formatPrice(order.shippingCost)
+                      : "Gratis"}
+                  </dd>
                 </div>
                 <div className="flex justify-between border-t border-border pt-2">
                   <dt className="font-semibold text-carbon">Total</dt>

@@ -5,6 +5,7 @@
 // SKU, slug publico, moneda y helpers puros compartidos por importacion,
 // sincronizacion y alta manual.
 const HttpError = require("../../Utils/HttpError.js");
+const { normalizeAttributeValue } = require("../../Utils/attributes.js");
 
 const MAX_SLUG_LENGTH = 180;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -30,6 +31,29 @@ const cleanText = (value, max) => {
 const normalizeCurrency = (value) => {
   const text = String(value || "").trim().toUpperCase();
   return /^[A-Z]{3}$/.test(text) ? text : "COP";
+};
+
+// Colores: lista corta, sin vacios ni repetidos (comparacion sin tildes ni
+// mayusculas); se conserva el texto original para mostrar. Acotada al ancho
+// util de la ficha publica.
+const MAX_COLORS = 50;
+const normalizeColors = (colors) => {
+  if (colors === undefined || colors === null) return [];
+  if (!Array.isArray(colors)) {
+    throw new HttpError(400, "colors debe ser un arreglo");
+  }
+  const seen = new Set();
+  const result = [];
+  for (const raw of colors) {
+    const color = cleanText(raw, 40);
+    if (!color) continue;
+    const key = normalizeAttributeValue(color);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    result.push(color);
+    if (result.length >= MAX_COLORS) break;
+  }
+  return result;
 };
 
 // Slug legible para URLs, sin tildes. Se usa como base del slug publico; el
@@ -87,7 +111,9 @@ const productSizes = (variations) => {
 
 module.exports = {
   MAX_SLUG_LENGTH,
+  MAX_COLORS,
   SLUG_PATTERN,
+  normalizeColors,
   toNumberOrNull,
   toInteger,
   cleanText,

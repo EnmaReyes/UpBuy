@@ -173,6 +173,18 @@ Reglas clave (detalle en [`docs/ESTADOS.md`](docs/ESTADOS.md)):
 { "code": "PROFILE_INCOMPLETE", "missing": ["phone", "address"] }
 ```
 
+**Envío (política nacional plana).** El costo lo calcula siempre el backend en
+`Services/shippingService.js` a partir del subtotal elegible; el cliente no
+puede enviarlo ni alterarlo:
+
+- `subtotal < 120.000 COP` → envío de **30.000 COP**.
+- `subtotal >= 120.000 COP` → **envío gratis**.
+- Recogida (`deliveryType: "pickup"`) → envío 0.
+
+El `shippingCost` se guarda en `orders.shippingCost`, entra en `orders.total`
+(base del cobro Wompi) y se declara a MasterShop en `additional_charge`. El
+costo logístico del proveedor (`providerCost`) es independiente.
+
 ### Administración (sesión + admin)
 
 | Método | Ruta |
@@ -457,7 +469,7 @@ cambia.
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| POST | `/api/admin/products` | Alta manual de un producto (`catalog.write`). Acepta `sku`, `name`, `price` (obligatorios), más `slug`, `description`, `cost`, `compareAtPrice`, `currency`, `stock`, `active`, `status`, `provider`, `providerSku`, `sizes`, `destacadas`, `combo`, `descuentoPorcentaje`, `images`, `categoryIds`, `supplierId`. El `markup` se deriva de `cost` y `price`. Responde 201 con la ficha admin. |
+| POST | `/api/admin/products` | Alta manual de un producto (`catalog.write`). Acepta `sku`, `name`, `price` (obligatorios), más `slug`, `description`, `cost`, `compareAtPrice`, `currency`, `stock`, `active`, `status`, `provider`, `providerSku`, `sizes`, `colors`, `destacadas`, `combo`, `descuentoPorcentaje`, `images`, `categoryIds`, `supplierId`. El `markup` se deriva de `cost` y `price`. Responde 201 con la ficha admin. |
 | GET | `/api/admin/products/suppliers` | Proveedores de catálogo activos (`catalog.write`) para el selector del alta manual. Responde `{ suppliers: [{ id, slug, name }] }`. |
 | GET | `/api/admin/products/supplier-products` | Buscador de artículos originales sin publicar (`catalog.write`); misma forma que la bandeja global, con `q`, `provider`, `page`, `limit`. |
 | POST | `/api/admin/products/:id/restore-sync` | `{ fields?: string[] }`. Quita overrides y devuelve esos campos al control del proveedor. Sin `fields`, restaura todos. |

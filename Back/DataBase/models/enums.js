@@ -140,10 +140,8 @@ const CURRENCY = "COP";
 // Dias habiles de entrega prometidos al cliente. Se guardan como snapshot en
 // el pedido (orders.estimatedDeliveryDays) al crearlo, para que un cambio de
 // reglas no altere pedidos ya hechos.
-//   - Medellin y el resto de Antioquia: 3 dias habiles
-//   - Cualquier otro departamento: 5 dias habiles
+//   - Cobertura nacional: 5 dias habiles
 const DELIVERY_DAYS = {
-  ANTIOQUIA: 3,
   NACIONAL: 5,
 };
 
@@ -424,3 +422,4 @@ module.exports = {
   LEGACY_FULFILLMENT_MAP,
   LEGACY_PAYMENT_MAP,
 };
+

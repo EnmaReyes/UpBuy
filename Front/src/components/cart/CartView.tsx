@@ -4,6 +4,11 @@ import Link from "next/link";
 import { ArrowRight, ShoppingBag, Trash2 } from "lucide-react";
 import { cartKey, maxQuantityForStock, useCart } from "@/context/cart-context";
 import { formatPrice } from "@/lib/format";
+import {
+  SHIPPING_FREE_THRESHOLD,
+  SHIPPING_STANDARD_COST,
+  calculateShippingPreview,
+} from "@/lib/shipping";
 import { SafeImage } from "@/components/shared/SafeImage";
 import { AddToCartButton } from "@/components/kokonutui/cart-button";
 
@@ -11,6 +16,8 @@ import { AddToCartButton } from "@/components/kokonutui/cart-button";
 // catálogo; el backend recalcula precio, stock y envío al crear el pedido.
 export function CartView() {
   const { items, hydrated, count, subtotal, setQuantity, remove } = useCart();
+  // Previsualización del envío; el backend recalcula y valida al crear el pedido.
+  const shipping = calculateShippingPreview(subtotal);
 
   if (!hydrated) {
     return (
@@ -153,16 +160,36 @@ export function CartView() {
             </div>
             <div className="flex items-center justify-between">
               <dt className="text-muted-foreground">Envío</dt>
-              <dd className="font-semibold text-terracotta-deep">Gratis</dd>
+              <dd
+                className={
+                  shipping.shippingFree
+                    ? "font-semibold text-terracotta-deep"
+                    : "font-semibold text-carbon [font-variant-numeric:tabular-nums]"
+                }
+              >
+                {shipping.shippingFree
+                  ? "Gratis"
+                  : formatPrice(shipping.shippingCost)}
+              </dd>
             </div>
           </dl>
+
+          <p
+            className={`mt-3 text-xs leading-relaxed ${
+              shipping.shippingFree ? "text-terracotta-deep" : "text-muted-foreground"
+            }`}
+          >
+            {shipping.shippingFree
+              ? "¡Tienes envío gratis!"
+              : `Te faltan ${formatPrice(shipping.remaining)} para envío gratis.`}
+          </p>
 
           <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
             <span className="font-heading text-base font-semibold text-carbon">
               Total estimado
             </span>
             <span className="font-heading text-lg font-bold text-carbon [font-variant-numeric:tabular-nums]">
-              {formatPrice(subtotal)}
+              {formatPrice(subtotal + shipping.shippingCost)}
             </span>
           </div>
 
@@ -175,8 +202,9 @@ export function CartView() {
           </Link>
 
           <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-            Envío gratis en Antioquia y a toda Colombia. El precio y la
-            disponibilidad se confirman con el servidor al crear el pedido.
+            Envío nacional plano: {formatPrice(SHIPPING_STANDARD_COST)}; gratis
+            desde {formatPrice(SHIPPING_FREE_THRESHOLD)}. El precio, el envío y
+            la disponibilidad se confirman con el servidor al crear el pedido.
           </p>
         </div>
       </aside>

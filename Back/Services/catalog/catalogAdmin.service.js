@@ -23,7 +23,10 @@ const { rebuildProductImages } = require("./catalogSync.service.js");
 const catalogQuery = require("./catalogQuery.service.js");
 const HttpError = require("../../Utils/HttpError.js");
 const { createLogger } = require("../../Utils/logger.js");
-const { normalizeProductSlug } = require("./productIdentity.service.js");
+const {
+  normalizeProductSlug,
+  normalizeColors,
+} = require("./productIdentity.service.js");
 const { RESTORE_FIELDS } = require("./productOwnership.service.js");
 
 const log = createLogger("catalogAdmin");
@@ -194,6 +197,7 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
 
   const images = normalizeCreateImages(patch.images);
   const sizes = normalizeSizes(patch.sizes);
+  const colors = normalizeColors(patch.colors);
   const promotionVideos = Array.isArray(patch.promotionVideos)
     ? patch.promotionVideos
         .map((v) => String(v || "").trim())
@@ -249,6 +253,7 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
             ? String(patch.providerSku).trim().slice(0, 100)
             : null,
           sizes,
+          colors,
           destacadas: Boolean(patch.destacadas),
           combo: Boolean(patch.combo),
           descuentoPorcentaje,

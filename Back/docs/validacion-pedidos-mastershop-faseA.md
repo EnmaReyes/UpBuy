@@ -111,18 +111,18 @@ positivo, `quantity` >0, `price` no negativo, sin duplicados
 ## 4. Aritmética del total (hallazgo #2)
 
 - El pedido se crea con `total = subtotal - descuento + shippingCost`
-  (`Services/orders.js:466`); hoy en web `shippingCost = 0` (`:453`) y el
-  descuento por ítem ya viene dentro de `unitPrice` (`pricing.js:216,242`).
-- El servicio envía `input.orderTransaction.total = Number(order.total)` y
-  `additionalCharge: []` (`mastershopOrders.service.js:360,368`).
-- `buildOrderPayload` exige `total == Σ(price×qty) + Σ(cargos)` (`:244-257`) y
-  lo calcula en **centavos enteros** (`:196-198,233-236`), correcto.
-- **Consecuencia:** mientras `shippingCost === 0` y no haya descuento manual, se
-  cumple. Si en el futuro `shippingCost > 0` o hay `manualDiscount`, el total no
-  cuadrará → `payload_invalido` → `needs_review` (no llega a MasterShop).
-  **Recomendación:** enviar el envío como `additional_charge`
-  (`{ type_charge: "shipping", value }`) y/o restar el descuento, o calcular el
-  total de items para el payload en vez de reutilizar `order.total`.
+  (`Services/orders.js`). `shippingCost` lo calcula `Services/shippingService.js`
+  (0 si el subtotal llega a 120.000 COP; 30.000 COP si no) y el descuento por
+  ítem ya viene dentro de `unitPrice` (`pricing.js`).
+- El servicio envía `input.orderTransaction.total = Number(order.total)` y el
+  envío viaja en `additionalCharge` como
+  `{ type_charge: "shipping", value }` cuando `shippingCost > 0`
+  (`mastershopOrders.service.js`).
+- `buildOrderPayload` exige `total == Σ(price×qty) + Σ(cargos)` y lo calcula en
+  **centavos enteros**, correcto.
+- **Consecuencia:** el total cuadra con o sin envío porque el cargo se declara
+  aparte. Un `manualDiscount` no se declara como cargo, así que si existe hay
+  que revisar ese caso antes de enviar.
 
 > El `500` del 2026-11-24 **no** fue este caso: ocurrió tras pasar la validación
 > local (antes hubo un 400 de MasterShop).

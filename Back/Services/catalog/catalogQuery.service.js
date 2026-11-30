@@ -27,7 +27,10 @@ const {
   colorsBySupplierProduct,
 } = require("./variant.service.js");
 const HttpError = require("../../Utils/HttpError.js");
-const { normalizeProductSlug } = require("./productIdentity.service.js");
+const {
+  normalizeProductSlug,
+  normalizeColors,
+} = require("./productIdentity.service.js");
 
 const NEW_ARRIVAL_WINDOW_DAYS = 30;
 
@@ -57,7 +60,12 @@ const publicShape = (product, extra = {}) => {
     stock: Number(json.stock) || 0,
     available: Boolean(json.active) && Number(json.stock) > 0,
     sizes: toArray(json.sizes),
-    colors: Array.isArray(extra.colors) ? extra.colors : toArray(json.colors),
+    // Colores de variaciones reales (`extra.colors`) mandan; si no hay,
+    // se usan los colores guardados en el producto (alta manual).
+    colors:
+      Array.isArray(extra.colors) && extra.colors.length > 0
+        ? extra.colors
+        : toArray(json.colors),
     combo: Boolean(json.combo),
     featured: Boolean(json.destacadas),
     categories: toArray(json.categories).map((category) => ({
@@ -394,6 +402,7 @@ const EDITABLE = {
   destacadas: (value) => Boolean(value),
   stock: (value) => Math.max(0, Math.trunc(Number(value) || 0)),
   sizes: (value) => (Array.isArray(value) ? value.map((s) => String(s).trim()).filter(Boolean) : []),
+  colors: (value) => normalizeColors(value),
   promotionVideos: (value) =>
     Array.isArray(value)
       ? value
@@ -439,7 +448,7 @@ const updateProduct = async ({
     if (patch[field] === undefined) continue;
     updates[field] = transform(patch[field]);
     if (
-      ["price", "cost", "name", "description", "active", "stock", "sizes", "providerSku", "destacadas"].includes(
+      ["price", "cost", "name", "description", "active", "stock", "sizes", "colors", "providerSku", "destacadas"].includes(
         field,
       )
     ) {

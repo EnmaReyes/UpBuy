@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Reveal } from "@/components/shared/Reveal";
+import { formatPrice } from "@/lib/format";
+import { SHIPPING_FREE_THRESHOLD } from "@/lib/shipping";
 
 // Banner de marca: sección amplia con fotografía y texto comercial.
 // La imagen es un marcador preparado para la fotografía real.
@@ -65,7 +67,10 @@ export function BrandBanner() {
 }
 
 const SHIPPING_STATS = [
-  { value: "$150.000+", label: "Envío gratis desde este monto" },
+  {
+    value: `${formatPrice(SHIPPING_FREE_THRESHOLD)}+`,
+    label: "Envío gratis desde este monto",
+  },
   { value: "2–5 días", label: "Entrega estándar en Colombia" },
   { value: "15 días", label: "Cambios de producto" },
 ];

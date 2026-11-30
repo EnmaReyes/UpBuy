@@ -23,6 +23,8 @@ export type UpdateAdminProductPayload = {
   destacadas?: boolean;
   categoryIds?: string[];
   promotionVideos?: string[];
+  sizes?: string[];
+  colors?: string[];
 };
 
 export async function updateAdminProduct(

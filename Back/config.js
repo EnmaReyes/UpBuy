@@ -462,10 +462,6 @@ module.exports = {
   // Precios por defecto de las variantes DTF (pesos COP)
   DTF_PRICE_BASICO: toNumber(process.env.DTF_PRICE_BASICO, 22000),
 
-  // Punto de despacho para calcular la distancia de envio (bodega en Itagui).
-  WAREHOUSE_LAT: toNumber(process.env.WAREHOUSE_LAT, 6.1724352),
-  WAREHOUSE_LNG: toNumber(process.env.WAREHOUSE_LNG, -75.6093254),
-
   // Reserva de stock (bloqueo temporal durante el pago).
   // Apagada por defecto: con stock booleano esconde el producto de un carrito
   // abandonado y permite bloquear el catalogo creando pedidos. Se activara
@@ -692,3 +688,4 @@ module.exports = {
   // Plan Pro: cambiar a "*/15 * * * *" en vercel.json.
   CRON_SCHEDULE: (process.env.CRON_SCHEDULE || "0 12 * * *").trim(),
 };
+

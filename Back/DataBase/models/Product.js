@@ -136,6 +136,15 @@ const Product = sequelize.define(
       allowNull: false,
       defaultValue: [],
     },
+    // Colores ofrecidos. Para productos manuales son valores simples elegidos
+    // en el panel (lista de nombres, sin tildes normalizados al comparar).
+    // Para productos de proveedor, los colores reales siguen viniendo de
+    // `supplier_product_variations`; esta columna queda como cache opcional.
+    colors: {
+      type: DataTypes.JSONB,
+      allowNull: false,
+      defaultValue: [],
+    },
     destacadas: {
       type: DataTypes.BOOLEAN,
       allowNull: false,

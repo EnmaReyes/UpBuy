@@ -236,16 +236,15 @@ const Order = sequelize.define(
       type: DataTypes.TEXT,
       allowNull: true,
     },
-    // 'antioquia' | 'nacional' (y 'medellin' historico) — determina la
-    // tarifa de envio. Antioquia se cobra por distancia desde Itagui.
+    // Zona de envio: siempre 'nacional' (tarifa fija por subtotal).
     shippingZone: {
       type: DataTypes.STRING(50),
       allowNull: true,
     },
 
-    // Snapshot del plazo prometido al comprador (dias habiles), calculado al
-    // crear el pedido segun la zona: Antioquia = 3, resto del pais = 10.
-    // Es un snapshot: cambiar la regla despues no altera pedidos ya hechos.
+    // Snapshot del plazo prometido al comprador (dias habiles): cobertura
+    // nacional = 5. Es un snapshot: cambiar la regla despues no altera
+    // pedidos ya hechos.
     estimatedDeliveryDays: {
       type: DataTypes.INTEGER,
       allowNull: true,
@@ -487,3 +486,6 @@ const Order = sequelize.define(
 );
 
 module.exports = { Order };
+
+
+
