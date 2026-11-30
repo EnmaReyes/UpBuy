@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, CircleAlert, Loader2 } from "lucide-react";
@@ -32,6 +32,14 @@ export function ProfileForm({ profile }: { profile: Profile }) {
   const [saved, setSaved] = useState(false);
   const [fieldError, setFieldError] = useState<Record<string, string>>({});
   const [avatarSaving, setAvatarSaving] = useState(false);
+  // Input de imagen controlado para que refleje siempre el valor actual del
+  // perfil (incluido el seed "avatar:..." tras guardar el avatar), sin
+  // depender exclusivamente de router.refresh().
+  const [imageValue, setImageValue] = useState(profile.image ?? "");
+
+  useEffect(() => {
+    setImageValue(profile.image ?? "");
+  }, [profile.image]);
 
   const [missing, setMissing] = useState<MissingProfileField[]>(
     profile.missing ?? [],
@@ -57,7 +65,12 @@ export function ProfileForm({ profile }: { profile: Profile }) {
     if (phone && phone.replace(/\D/g, "").length < 7) {
       nextErrors.phone = "Escribe un teléfono válido.";
     }
-    if (image && !/^https?:\/\//i.test(image)) {
+    if (
+      image &&
+      !/^https?:\/\//i.test(image) &&
+      !/^data:image\//i.test(image) &&
+      !/^avatar:/i.test(image)
+    ) {
       nextErrors.image = "La foto debe ser una URL http(s).";
     }
     if (Object.keys(nextErrors).length > 0) {
@@ -101,6 +114,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       setMissing(result.missing ?? []);
       setComplete(result.profileComplete);
       setSaved(true);
+      setImageValue(avatarSeed);
       router.refresh();
     } catch (caught) {
       setError(
@@ -217,7 +231,8 @@ export function ProfileForm({ profile }: { profile: Profile }) {
               id="profile-image"
               name="image"
               type="url"
-              defaultValue={profile.image ?? ""}
+              value={imageValue}
+              onChange={(e) => setImageValue(e.target.value.trim())}
               className={inputClass}
               placeholder="https://…"
             />
