@@ -3,6 +3,7 @@ import { getSession } from "@/services/account/queries";
 import { AccountNav } from "@/components/account/AccountNav";
 import { LogoutButton } from "@/components/account/LogoutButton";
 import { DotFieldBackground } from "@/components/shared/DotFieldBackground";
+import { UserAvatar } from "@/components/shared/UserAvatar";
 
 // Área privada. El middleware ya exige la cookie, pero aquí se valida de
 // verdad contra el backend: una cookie caducada cae igual al login.
@@ -32,12 +33,19 @@ export default async function CuentaLayout({
           <p className="text-xs font-semibold tracking-[0.25em] text-terracotta uppercase">
             Mi cuenta
           </p>
-          <div className="mt-4 flex flex-wrap items-end justify-between gap-6">
-            <div>
-              <h1 className="font-heading text-[clamp(1.75rem,3.5vw,2.75rem)] leading-tight font-bold tracking-tight">
-                Hola, {displayName}
-              </h1>
-              <p className="mt-2 text-sm text-cream/70">{session.email}</p>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-6">
+            <div className="flex items-center gap-4">
+              <UserAvatar
+                user={session}
+                size="xl"
+                ariaLabel={`Avatar de ${displayName}`}
+              />
+              <div>
+                <h1 className="font-heading text-[clamp(1.75rem,3.5vw,2.75rem)] leading-tight font-bold tracking-tight">
+                  Hola, {displayName}
+                </h1>
+                <p className="mt-2 text-sm text-cream/70">{session.email}</p>
+              </div>
             </div>
             <LogoutButton />
           </div>

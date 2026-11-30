@@ -59,6 +59,12 @@ export interface MorphicNavbarProps {
    * la vuelve a abrir.
    */
   compact?: boolean;
+  /**
+   * Enlace que se resalta visualmente cuando la ruta actual no pertenece al
+   * menú (p. ej. el dashboard de cuenta). No marca `aria-current`: solo
+   * mantiene el mismo reparto/separación que la Home.
+   */
+  focusFallbackPath?: string;
   className?: string;
 }
 
@@ -422,6 +428,7 @@ export function MorphicNavbar({
   items,
   defaultPath,
   compact = false,
+  focusFallbackPath,
   className,
 }: MorphicNavbarProps) {
   const entries = Object.entries(items);
@@ -435,7 +442,8 @@ export function MorphicNavbar({
   // Sigue la ruta cuando cambia a una de las del menú, para que el enlace
   // activo siga siendo correcto tras el botón atrás o una navegación externa.
   // Si la ruta incluye el hash de un enlace de sección, ese enlace gana.
-  // Fuera de las rutas del menú no se resalta ninguna píldora.
+  // Fuera de las rutas del menú no se marca `aria-current`, aunque el split
+  // puede caer en `focusFallbackPath` para conservar el aspecto de la Home.
   const [syncedPathname, setSyncedPathname] = useState(pathname);
   if (pathname !== syncedPathname) {
     setSyncedPathname(pathname);
@@ -463,6 +471,12 @@ export function MorphicNavbar({
   }, [pathname]);
 
   const activeIndex = paths.indexOf(findItemPath(paths, activePath) ?? "");
+  // Enlace de respaldo cuando la ruta no pertenece al menú: mantiene el mismo
+  // reparto/separación que la Home sin marcarlo como `aria-current`.
+  const fallbackIndex = focusFallbackPath
+    ? paths.indexOf(focusFallbackPath)
+    : -1;
+  const visualIndex = activeIndex >= 0 ? activeIndex : fallbackIndex;
   /** Where a scrub or keyboard focus has moved the split, before committing. */
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -479,12 +493,12 @@ export function MorphicNavbar({
     !scrubbing &&
     activeIndex >= 0;
 
-  const highlightIndex = previewIndex ?? activeIndex;
+  const highlightIndex = previewIndex ?? visualIndex;
 
   // One spring-driven offset per link, rebuilt only when the count changes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the first split only seeds new values; later moves animate them
   const xs = useMemo(
-    () => splitOffsets(count, activeIndex, null).map((x) => motionValue(x)),
+    () => splitOffsets(count, visualIndex, null).map((x) => motionValue(x)),
     [count]
   );
   const fold = useMotionValue(0);

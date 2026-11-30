@@ -6,11 +6,16 @@ import { AnimatedAvatar } from "@/components/shared/AnimatedAvatar";
 import type { AuthUser } from "@/types/auth";
 
 interface UserAvatarProps {
-  user: AuthUser | null;
+  user: AvatarUser | null;
   size?: "xs" | "sm" | "md" | "lg" | "xl";
   className?: string;
   ariaLabel?: string;
 }
+
+// Datos mínimos para pintar el avatar. Lo cumplen tanto el comprador
+// (AuthUser) como el administrador (AdminProfile), para que el dashboard y
+// el navbar compartan exactamente el mismo comportamiento.
+type AvatarUser = Pick<AuthUser, "image" | "name" | "lastName" | "username">;
 
 const SIZE_CLASSES = {
   xs: "size-6",
@@ -32,7 +37,7 @@ const INITIALS_SIZE_CLASSES = {
  * Obtiene las iniciales del usuario.
  * Prioridad: name + lastName > username > "UP"
  */
-function getInitials(user: AuthUser): string {
+function getInitials(user: AvatarUser): string {
   const name = user.name?.trim();
   const lastName = user.lastName?.trim();
   const username = user.username?.trim();
@@ -62,11 +67,11 @@ function getInitials(user: AuthUser): string {
  * Nota: El backend ya popula `user.image` con la foto de Google/Facebook
  * cuando el usuario inició sesión con esos proveedores y no tiene imagen propia.
  */
-function getAvatarImage(user: AuthUser): string | null {
+function getAvatarImage(user: AvatarUser): string | null {
   return user.image ?? null;
 }
 
-function getAriaLabel(user: AuthUser | null, customLabel?: string): string {
+function getAriaLabel(user: AvatarUser | null, customLabel?: string): string {
   if (customLabel) return customLabel;
   if (!user) return "Avatar de usuario";
   const name = user.name?.trim();

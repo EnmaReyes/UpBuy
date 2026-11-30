@@ -8,6 +8,7 @@ import { logout } from "@/services/auth";
 import { getUnreadCount } from "@/services/notifications";
 import { hasSessionMarker } from "@/lib/session-marker";
 import { ADMIN_ROLE_LABELS, type AdminProfile } from "@/types/admin";
+import { UserAvatar } from "@/components/shared/UserAvatar";
 
 // Barra superior del panel: menú móvil, campana y menú de cuenta.
 // El nombre y el rol salen de `GET /api/admin/me` (server-side), nunca del JWT.
@@ -35,12 +36,6 @@ function sectionTitle(pathname: string): string {
 function displayName(admin: AdminProfile): string {
   const full = [admin.name, admin.lastName].filter(Boolean).join(" ").trim();
   return full || admin.username || admin.email;
-}
-
-function initials(admin: AdminProfile): string {
-  const source = admin.name?.trim() || admin.username || admin.email;
-  const parts = source.split(/\s+/).filter(Boolean);
-  return (parts[0]?.[0] ?? "U").concat(parts[1]?.[0] ?? "").toUpperCase();
 }
 
 export function AdminTopbar({
@@ -124,12 +119,11 @@ export function AdminTopbar({
 
         <details className="group relative">
           <summary className="flex h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-2 text-sm text-carbon transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-            <span
-              aria-hidden="true"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-carbon text-xs font-bold text-cream"
-            >
-              {initials(admin)}
-            </span>
+            <UserAvatar
+              user={admin}
+              size="sm"
+              ariaLabel={`Avatar de ${displayName(admin)}`}
+            />
             <span className="hidden max-w-40 truncate font-medium sm:inline">
               {displayName(admin)}
             </span>

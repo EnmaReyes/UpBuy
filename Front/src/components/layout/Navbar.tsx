@@ -163,10 +163,7 @@ export function Navbar() {
               <img
                 src="/LogoTipo.png"
                 alt="UPBUY"
-                className={cn(
-                  "h-[64px] w-auto",
-                  isAccountArea ? "sm:h-[94px]" : "sm:h-[72px]",
-                )}
+                className="h-[64px] w-auto sm:h-[72px]"
               />
             </span>
             <span
@@ -181,6 +178,7 @@ export function Navbar() {
             <MorphicNavbar
               className="px-0 py-0"
               defaultPath=""
+              focusFallbackPath={isAccountArea ? "/" : undefined}
               items={navItems}
             />
           </div>

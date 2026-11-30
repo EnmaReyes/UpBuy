@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, CircleAlert, Loader2 } from "lucide-react";
@@ -32,9 +32,8 @@ export function ProfileForm({ profile }: { profile: Profile }) {
   const [saved, setSaved] = useState(false);
   const [fieldError, setFieldError] = useState<Record<string, string>>({});
   const [avatarSaving, setAvatarSaving] = useState(false);
-  // Input de imagen controlado para que refleje siempre el valor actual del
-  // perfil (incluido el seed "avatar:..." tras guardar el avatar), sin
-  // depender exclusivamente de router.refresh().
+  // El campo de imagen es controlado para que se sincronice con el avatar
+  // recien guardado y con el perfil que llega del servidor tras un refresh.
   const [imageValue, setImageValue] = useState(profile.image ?? "");
 
   useEffect(() => {
@@ -84,6 +83,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       setMissing(result.missing ?? []);
       setComplete(result.profileComplete);
       setSaved(true);
+      setImageValue(result.image ?? "");
 
       // Si venía del checkout y ya tiene todo, vuelve a finalizar la compra.
       // Si aún falta la dirección, se queda aquí para guiarlo a completarla.
@@ -114,6 +114,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       setMissing(result.missing ?? []);
       setComplete(result.profileComplete);
       setSaved(true);
+      // Reflejar el avatar en el campo de imagen sin esperar al refresh.
       setImageValue(avatarSeed);
       router.refresh();
     } catch (caught) {
@@ -230,9 +231,9 @@ export function ProfileForm({ profile }: { profile: Profile }) {
             <input
               id="profile-image"
               name="image"
-              type="url"
+              type="text"
               value={imageValue}
-              onChange={(e) => setImageValue(e.target.value.trim())}
+              onChange={(event) => setImageValue(event.target.value)}
               className={inputClass}
               placeholder="https://…"
             />
