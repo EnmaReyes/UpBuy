@@ -130,6 +130,13 @@ const Product = sequelize.define(
       type: DataTypes.STRING(100),
       allowNull: true,
     },
+    // Enlace al producto original en el panel del proveedor. Util cuando el
+    // alta es manual (Dropi no tiene integracion de catalogo): permite volver
+    // a la fuente para revisar costo, stock o fotos. Solo lo ve el admin.
+    sourceUrl: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
     // Tallas / variantes ofrecidas (derivadas de las variaciones del proveedor).
     sizes: {
       type: DataTypes.JSONB,

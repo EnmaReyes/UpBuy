@@ -9,6 +9,7 @@ const { Order } = require("./Order.js");
 const { OrderItem } = require("./OrderItem.js");
 const { Payment } = require("./Payment.js");
 const { OrderStatusHistory } = require("./OrderStatusHistory.js");
+const { OrderFulfillment } = require("./OrderFulfillment.js");
 const { Notificacion } = require("./Notificacion.js");
 const { Address } = require("./Address.js");
 const { WebhookEvent } = require("./WebhookEvent.js");
@@ -88,6 +89,25 @@ OrderStatusHistory.belongsTo(Order, {
 OrderStatusHistory.belongsTo(Usuarios, {
   foreignKey: "changedByUserId",
   as: "changedBy",
+});
+
+// Cumplimiento: una o mas filas por pedido. En esta etapa la regla es una
+// sola activa; el panel toma la primera no cancelada.
+Order.hasMany(OrderFulfillment, {
+  foreignKey: "orderId",
+  as: "fulfillments",
+  onDelete: "CASCADE",
+});
+
+OrderFulfillment.belongsTo(Order, {
+  foreignKey: "orderId",
+  as: "order",
+});
+
+OrderFulfillment.belongsTo(Supplier, {
+  foreignKey: "supplierId",
+  as: "supplier",
+  targetKey: "id",
 });
 
 // El precio de venta vive en el modelo Product (price). Los pedidos guardan

@@ -651,6 +651,16 @@ const runCatalogSync = async ({
   return runs.withSyncLock(supplierSlug, async () => {
     const supplier = await runs.getSupplierRow(supplierSlug);
 
+    // Un proveedor dormido no se sincroniza, ni por cron ni desde el panel.
+    // Para reactivarlo, el administrador lo activa en `suppliers`.
+    if (!supplier.isActive) {
+      throw new HttpError(
+        409,
+        `${adapter.name} está inactivo: actívalo antes de sincronizar su catálogo`,
+        { code: "SUPPLIER_INACTIVE" },
+      );
+    }
+
     if (!adapter.isConfigured()) {
       throw new HttpError(
         503,

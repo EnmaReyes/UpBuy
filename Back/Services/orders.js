@@ -30,6 +30,10 @@ const {
   enqueueMastershopOrderIfNeeded,
 } = require("./mastershopOrders.service.js");
 const {
+  syncPaidOrderFulfillment,
+  cancelOrderFulfillment,
+} = require("./orders/orderFulfillment.service.js");
+const {
   buildAddressSnapshot,
   applyAccountingTotals,
   transitionFulfillment,
@@ -47,6 +51,20 @@ const { STOCK_RESERVATION_ENABLED } = require("../config.js");
 const { calculateShipping } = require("./shippingService.js");
 
 const log = createLogger("orders");
+
+// La red de seguridad del cumplimiento nunca debe tumbar la venta: si falla,
+// el pedido ya esta cobrado y se reintenta desde el panel.
+const safeguardFulfillment = async (orderId, origin) => {
+  try {
+    return await syncPaidOrderFulfillment({ orderId });
+  } catch (error) {
+    log.error("No se pudo registrar el cumplimiento del pedido", {
+      orderId,
+      origin,
+      error: error.message,
+    });
+  }
+};
 
 const REQUIRED_SHIPPING_FIELDS = [
   "recipientName",
@@ -510,6 +528,9 @@ const createOrderCore = async ({
         provider,
         externalRef: externalRef || null,
         providerCost: Number(providerCost) || 0,
+        // Formula B: el envio que paga el cliente se usa como estimacion del
+        // envio que cobra el proveedor. Se reconcilia con la factura real.
+        providerShippingCost: isPickup ? 0 : shippingCost,
         trackingNumber: trackingNumber || null,
         trackingCarrier: trackingCarrier || null,
         fulfillmentStatus: initialFulfillmentStatus,
@@ -748,6 +769,11 @@ const createOrder = async ({
     provider,
     notify: true,
     manual: false,
+  }).then(async (order) => {
+    // El COD nace pagado para cumplimiento (el courier cobra al entregar):
+    // se crea su fila manual y, si el canal no resuelve, queda en revision.
+    if (isCod) await safeguardFulfillment(order.id, "cod_creado");
+    return order;
   });
 };
 
@@ -926,6 +952,7 @@ const createManualOrder = async ({
         error: error.message,
       }),
     );
+    await safeguardFulfillment(order.id, "venta_manual_pagada");
   }
 
   return order;
@@ -980,6 +1007,8 @@ const cancelOrder = async ({ orderId, userId }) => {
       note: "Cancelado por el cliente",
       audit: true,
     });
+
+    await cancelOrderFulfillment({ orderId: order.id, transaction });
 
     order.stockReservedUntil = null;
     await order.save({ transaction });

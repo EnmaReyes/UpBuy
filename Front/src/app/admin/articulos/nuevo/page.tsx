@@ -29,8 +29,9 @@ export default async function AdminArticuloNuevoPage() {
               Crear producto manual
             </h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-cream/75">
-              Crea un producto de alta manual. Asigna el proveedor de origen (o
-              deja &quot;manual&quot; si es propio de UPBUY).
+              Carga el producto a mano: fotos, costo, stock y variantes. Si es
+              de Dropi, elige el proveedor y guarda su SKU y su enlace para
+              revisarlo después.
             </p>
           </div>
           <Link
@@ -41,20 +42,24 @@ export default async function AdminArticuloNuevoPage() {
           </Link>
         </div>
       </section>
-      <SupplierProductPicker suppliers={suppliers.suppliers} />
-
-      <div className="flex items-center gap-4" aria-hidden="true">
-        <span className="h-px flex-1 bg-coffee/20" />
-        <span className="text-xs font-semibold tracking-[0.2em] text-coffee-deep uppercase">
-          O crea uno manualmente
-        </span>
-        <span className="h-px flex-1 bg-coffee/20" />
-      </div>
-
       <ArticuloNuevoForm
         categories={categories.categories}
         suppliers={suppliers.suppliers}
       />
+
+      {suppliers.suppliers.length > 0 ? (
+        <>
+          <div className="flex items-center gap-4" aria-hidden="true">
+            <span className="h-px flex-1 bg-coffee/20" />
+            <span className="text-xs font-semibold tracking-[0.2em] text-coffee-deep uppercase">
+              O importa desde un proveedor con catálogo
+            </span>
+            <span className="h-px flex-1 bg-coffee/20" />
+          </div>
+
+          <SupplierProductPicker suppliers={suppliers.suppliers} />
+        </>
+      ) : null}
     </div>
   );
 }

@@ -288,6 +288,57 @@ const PRODUCT_PROVIDER = {
 
 const PRODUCT_PROVIDER_VALUES = [...new Set(Object.values(PRODUCT_PROVIDER))];
 
+// ---------------------------------------------------------------------------
+// Cumplimiento por pedido (order_fulfillments).
+//
+// Un pedido se cumple por UN canal. El modo describe COMO se entrega al
+// proveedor; el estado describe en que punto va esa entrega. El pedido sigue
+// siendo la unidad: el cliente nunca ve esto.
+// ---------------------------------------------------------------------------
+const FULFILLMENT_MODE = {
+  MANUAL: "manual",
+  MASTERSHOP: "mastershop",
+  UNRESOLVED: "unresolved",
+};
+
+const FULFILLMENT_MODE_VALUES = Object.values(FULFILLMENT_MODE);
+
+// Modo con el que un proveedor de catalogo puede recibir pedidos.
+//   manual     -> se carga a mano (CSV/panel)
+//   mastershop -> integracion por API
+//   dormant    -> no recibe pedidos (integracion apagada)
+const SUPPLIER_ORDERS_MODE = {
+  MANUAL: "manual",
+  MASTERSHOP: "mastershop",
+  DORMANT: "dormant",
+};
+
+const SUPPLIER_ORDERS_MODE_VALUES = Object.values(SUPPLIER_ORDERS_MODE);
+
+const ORDER_FULFILLMENT_STATUS = {
+  PENDING: "pending",
+  EXPORTED: "exported",
+  LOADED: "loaded",
+  SHIPPED: "shipped",
+  NEEDS_REVIEW: "needs_review",
+  CANCELLED: "cancelled",
+};
+
+const ORDER_FULFILLMENT_STATUS_VALUES = Object.values(
+  ORDER_FULFILLMENT_STATUS,
+);
+
+// Motivos de la red de seguridad. Se guardan como codigo y se traducen en el
+// panel; nunca se expone el estado crudo de un proveedor.
+const FULFILLMENT_REVIEW_REASON = {
+  SIN_ITEMS: "sin_items",
+  ITEM_SIN_PROVEEDOR: "item_sin_proveedor",
+  PEDIDO_MIXTO: "pedido_mixto",
+  PROVEEDOR_DESCONOCIDO: "proveedor_desconocido",
+  PROVEEDOR_INACTIVO: "proveedor_inactivo",
+  PROVEEDOR_SIN_CANAL: "proveedor_sin_canal",
+};
+
 // Estado de una corrida de sincronizacion de catalogo.
 const CATALOG_SYNC_STATUS = {
   RUNNING: "running",
@@ -388,8 +439,15 @@ module.exports = {
   DEFAULT_CATEGORY_NAME,
   SUPPLIER_SLUG,
   SUPPLIER_SLUGS,
+  SUPPLIER_ORDERS_MODE,
+  SUPPLIER_ORDERS_MODE_VALUES,
   PRODUCT_PROVIDER,
   PRODUCT_PROVIDER_VALUES,
+  FULFILLMENT_MODE,
+  FULFILLMENT_MODE_VALUES,
+  ORDER_FULFILLMENT_STATUS,
+  ORDER_FULFILLMENT_STATUS_VALUES,
+  FULFILLMENT_REVIEW_REASON,
   CATALOG_SYNC_STATUS,
   CATALOG_SYNC_STATUS_VALUES,
   CATALOG_SYNC_TRIGGER,

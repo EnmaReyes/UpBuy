@@ -30,6 +30,7 @@ const HttpError = require("../../Utils/HttpError.js");
 const {
   normalizeProductSlug,
   normalizeColors,
+  normalizeSourceUrl,
 } = require("./productIdentity.service.js");
 
 const NEW_ARRIVAL_WINDOW_DAYS = 30;
@@ -500,6 +501,7 @@ const EDITABLE = {
           .slice(0, 10)
       : [],
   providerSku: (value) => (value ? String(value).trim().slice(0, 100) : null),
+  sourceUrl: (value) => normalizeSourceUrl(value),
 };
 
 // Slug publico: definicion unica compartida con el alta manual.
@@ -529,9 +531,19 @@ const updateProduct = async ({
     if (patch[field] === undefined) continue;
     updates[field] = transform(patch[field]);
     if (
-      ["price", "cost", "name", "description", "active", "stock", "sizes", "colors", "providerSku", "destacadas"].includes(
-        field,
-      )
+      [
+        "price",
+        "cost",
+        "name",
+        "description",
+        "active",
+        "stock",
+        "sizes",
+        "colors",
+        "providerSku",
+        "sourceUrl",
+        "destacadas",
+      ].includes(field)
     ) {
       overrides[field] = true;
     }

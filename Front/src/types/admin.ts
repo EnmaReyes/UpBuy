@@ -1158,6 +1158,8 @@ export type AdminProduct = {
   colors?: string[];
   provider: string | null;
   providerSku: string | null;
+  /** Enlace al producto original en el panel del proveedor (solo admin). */
+  sourceUrl: string | null;
   supplierId: string | null;
   supplierProductId: string | null;
   manualOverrides: Record<string, boolean> | null;
@@ -1189,6 +1191,7 @@ export type AdminProductCreatePayload = {
   status?: "draft" | "active" | "archived";
   provider?: string;
   providerSku?: string | null;
+  sourceUrl?: string | null;
   sizes?: string[];
   colors?: string[];
   destacadas?: boolean;

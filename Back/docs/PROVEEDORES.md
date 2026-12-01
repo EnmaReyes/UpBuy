@@ -79,8 +79,10 @@ DROPI_PATH_ORDER_STATUS=/orders/{id}/status
 
 - `createOrder` **no falla**: deja el pedido listo para cargar a mano y
   registra `sync_logs` con `direction: "out"`, `ok: true`.
-- `exportOrderForDropiCsv({ order, items })` devuelve `{ columns, rows }` para
-  pegar en la plantilla del panel; `toCsv(exported)` lo serializa.
+- El pedido se carga **a mano** en el panel de Dropi. Dropi no ofrece CSV ni
+  una API de importación: sus plantillas de Excel se llenan manualmente.
+- `exportOrderForDropiCsv({ order, items })` queda como helper legado sin uso
+  (no hay ruta que lo exponga); `toCsv(exported)` tampoco se usa.
 - `getOrderStatus` devuelve `manual: true` y `canonical: {}` (no hay estado
   remoto que leer).
 - `updateOrderStatus` lanza `409 PROVIDER_MANUAL_MODE`.

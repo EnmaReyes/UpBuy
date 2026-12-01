@@ -5,6 +5,7 @@ const {
   OrderItem,
   Payment,
   OrderStatusHistory,
+  OrderFulfillment,
   SyncLog,
   Usuarios,
 } = require("../DataBase/models/index.js");
@@ -35,6 +36,11 @@ const {
   PAYMENT_LABELS,
   mapProviderToCanonical,
 } = require("./statusMachine.js");
+const {
+  REVIEW_REASON_LABELS,
+  syncPaidOrderFulfillment,
+  cancelOrderFulfillment,
+} = require("./orders/orderFulfillment.service.js");
 const { pushCurrentStatus } = require("./syncService.js");
 const HttpError = require("../Utils/HttpError.js");
 const { createLogger } = require("../Utils/logger.js");
@@ -44,6 +50,23 @@ const { parseBogotaDay: parseDay, startOfTodayBogota } = require("../Utils/dates
 const log = createLogger("admin.orders");
 
 const STATUS_LABELS = FULFILLMENT_LABELS;
+
+// Etiquetas del cumplimiento por pedido (order_fulfillments). Solo las ve el
+// administrador.
+const FULFILLMENT_MODE_LABELS = {
+  manual: "Carga manual",
+  mastershop: "MasterShop (API)",
+  unresolved: "Sin resolver",
+};
+
+const ORDER_FULFILLMENT_LABELS = {
+  pending: "Pendiente de despacho",
+  exported: "Exportado",
+  loaded: "Cargado en el proveedor",
+  shipped: "Despachado",
+  needs_review: "Requiere revisión",
+  cancelled: "Cancelado",
+};
 
 // Consultas y acciones del panel de administracion.
 // Toda la informacion sensible del comprador se expone aqui, por eso las
@@ -67,6 +90,12 @@ const ADMIN_ORDER_INCLUDE = [
     model: Usuarios,
     as: "user",
     attributes: ["id", "username", "email", "name", "lastName", "image"],
+  },
+  {
+    model: OrderFulfillment,
+    as: "fulfillments",
+    separate: true,
+    order: [["createdAt", "ASC"]],
   },
 ];
 
@@ -205,6 +234,23 @@ const listOrdersAdmin = async ({
         as: "user",
         attributes: ["id", "username", "email"],
       },
+      {
+        model: OrderFulfillment,
+        as: "fulfillments",
+        attributes: [
+          "id",
+          "status",
+          "mode",
+          "reviewReason",
+          "supplierId",
+          "trackingCode",
+          "attempts",
+          "exportedAt",
+          "loadedAt",
+          "shippedAt",
+        ],
+        required: false,
+      },
     ],
     order: [["createdAt", "DESC"]],
     limit: safeLimit,
@@ -217,6 +263,7 @@ const listOrdersAdmin = async ({
     orders: rows.map((order) => {
       const data = order.toJSON();
       delete data.providerStatus;
+      data.fulfillment = buildFulfillmentSummary(data.fulfillments);
       return data;
     }),
     total: count,
@@ -343,6 +390,34 @@ const allowedFulfillmentTransitions = (fulfillmentStatus) =>
     requiresStepUp: value === FULFILLMENT_STATUS.CANCELLED,
   }));
 
+// Resumen de la fila activa de cumplimiento. Toma la primera no cancelada:
+// las canceladas quedan como historial.
+const buildFulfillmentSummary = (rows) => {
+  const list = Array.isArray(rows) ? rows : [];
+  const active = list.find((row) => row.status !== "cancelled") || null;
+  if (!active) return null;
+
+  return {
+    id: active.id,
+    mode: active.mode,
+    modeLabel: FULFILLMENT_MODE_LABELS[active.mode] || null,
+    status: active.status,
+    statusLabel:
+      ORDER_FULFILLMENT_LABELS[active.status] || active.status || null,
+    reviewReason: active.reviewReason || null,
+    reviewLabel: active.reviewReason
+      ? REVIEW_REASON_LABELS[active.reviewReason] || null
+      : null,
+    needsReview: active.status === "needs_review",
+    supplierId: active.supplierId || null,
+    trackingCode: active.trackingCode || null,
+    attempts: active.attempts ?? 0,
+    exportedAt: active.exportedAt || null,
+    loadedAt: active.loadedAt || null,
+    shippedAt: active.shippedAt || null,
+  };
+};
+
 // Convierte el pedido (instancia o plano) en la respuesta del panel.
 const decorateAdminOrder = (order, syncLogs = []) => {
   const data =
@@ -444,6 +519,11 @@ const decorateAdminOrder = (order, syncLogs = []) => {
     msSyncError: msSyncError,
     msSyncedAt: data.msSyncedAt ?? null,
   };
+
+  // Cumplimiento (fase 1): el panel ve en que canal va el pedido y, sobre
+  // todo, si quedo en la red de seguridad (`needs_review`). El cliente nunca
+  // recibe este bloque.
+  data.fulfillment = buildFulfillmentSummary(data.fulfillments);
 
   data.lastSyncAt = data.providerSync.lastSyncAt;
   data.lastSyncOk = data.providerSync.lastSyncOk;
@@ -582,6 +662,28 @@ const changeOrderStatus = async ({
       await enqueueMastershopOrderIfNeeded({ orderId: order.id });
     } catch (error) {
       log.error("No se pudo encolar el pedido pagado para MasterShop", {
+        orderId: order.id,
+        error: error.message,
+      });
+    }
+
+    // Red de seguridad del cumplimiento: el pago confirmado a mano tambien
+    // deja fila manual (Dropi) o en needs_review.
+    try {
+      await syncPaidOrderFulfillment({ orderId: order.id });
+    } catch (error) {
+      log.error("No se pudo registrar el cumplimiento del pago manual", {
+        orderId: order.id,
+        error: error.message,
+      });
+    }
+  }
+
+  if (status === FULFILLMENT_STATUS.CANCELLED) {
+    try {
+      await cancelOrderFulfillment({ orderId: order.id });
+    } catch (error) {
+      log.error("No se pudo cancelar el cumplimiento del pedido", {
         orderId: order.id,
         error: error.message,
       });

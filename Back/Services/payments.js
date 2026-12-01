@@ -15,6 +15,9 @@ const { restoreOrderStock, detectStockConflicts } = require("./orders.js");
 const {
   enqueueMastershopOrderIfNeeded,
 } = require("./mastershopOrders.service.js");
+const {
+  syncPaidOrderFulfillment,
+} = require("./orders/orderFulfillment.service.js");
 const { notifyAdmins } = require("./notifications.js");
 const { transitionFulfillment } = require("./orderService.js");
 const HttpError = require("../Utils/HttpError.js");
@@ -537,6 +540,14 @@ const registerPayment = async ({
           error: error.message,
         }),
     );
+    // Red de seguridad del cumplimiento: el pedido pagado siempre termina con
+    // una fila manual o en needs_review.
+    await syncPaidOrderFulfillment({ orderId: result.order.id }).catch((error) =>
+      log.error("No se pudo registrar el cumplimiento del pago", {
+        orderId: result.order.id,
+        error: error.message,
+      }),
+    );
   }
 
   return result;
@@ -590,6 +601,13 @@ const changePaymentStatus = async ({
       await enqueueMastershopOrderIfNeeded({ orderId: result.order.id }).catch(
         (error) =>
           log.error("No se pudo encolar el pago confirmado para MasterShop", {
+            orderId: result.order.id,
+            error: error.message,
+          }),
+      );
+      await syncPaidOrderFulfillment({ orderId: result.order.id }).catch(
+        (error) =>
+          log.error("No se pudo registrar el cumplimiento del pago", {
             orderId: result.order.id,
             error: error.message,
           }),

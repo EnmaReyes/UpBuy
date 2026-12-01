@@ -18,6 +18,9 @@ const { getOrderForUser } = require("./orders.js");
 const {
   resolveOrderProvider,
 } = require("./orders/providerRouting.service.js");
+const {
+  syncPaidOrderFulfillment,
+} = require("./orders/orderFulfillment.service.js");
 const { beginWebhookEvent, finishWebhookEvent } = require("./webhookEvents.js");
 const HttpError = require("../Utils/HttpError.js");
 const { createLogger } = require("../Utils/logger.js");
@@ -662,6 +665,18 @@ const handleWebhook = async (event, headerChecksum) => {
       // webhook responda error (Wompi reintentaria un evento ya procesado).
       // La fila se puede recrear desde el panel o el outbox administrativo.
       logWebhook("error_encolado", {
+        ...resumen,
+        orderId: result.order.id,
+        error: error.message,
+      });
+    }
+
+    // Red de seguridad del cumplimiento: todo pedido pagado termina con una
+    // fila manual (Dropi) o en needs_review. No bloquea el webhook.
+    try {
+      await syncPaidOrderFulfillment({ orderId: result.order.id });
+    } catch (error) {
+      logWebhook("error_cumplimiento", {
         ...resumen,
         orderId: result.order.id,
         error: error.message,

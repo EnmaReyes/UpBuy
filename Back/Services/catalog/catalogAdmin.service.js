@@ -26,6 +26,7 @@ const { createLogger } = require("../../Utils/logger.js");
 const {
   normalizeProductSlug,
   normalizeColors,
+  normalizeSourceUrl,
 } = require("./productIdentity.service.js");
 const { RESTORE_FIELDS } = require("./productOwnership.service.js");
 
@@ -196,6 +197,7 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
   }
 
   const images = normalizeCreateImages(patch.images);
+  const sourceUrl = normalizeSourceUrl(patch.sourceUrl);
   const sizes = normalizeSizes(patch.sizes);
   const colors = normalizeColors(patch.colors);
   const promotionVideos = Array.isArray(patch.promotionVideos)
@@ -252,6 +254,7 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
           providerSku: patch.providerSku
             ? String(patch.providerSku).trim().slice(0, 100)
             : null,
+          sourceUrl,
           sizes,
           colors,
           destacadas: Boolean(patch.destacadas),

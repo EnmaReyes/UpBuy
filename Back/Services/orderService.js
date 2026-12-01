@@ -59,6 +59,7 @@ const calculateNetProfit = ({
   discountTotal = 0,
   total = null,
   providerCost = 0,
+  providerShippingCost = 0,
   gatewayFee = 0,
   providerFee = 0,
 }) => {
@@ -68,7 +69,10 @@ const calculateNetProfit = ({
       : Number(subtotal) + Number(shippingCost) - Number(discountTotal);
 
   const costos =
-    Number(providerCost) + Number(gatewayFee) + Number(providerFee);
+    Number(providerCost) +
+    Number(providerShippingCost) +
+    Number(gatewayFee) +
+    Number(providerFee);
 
   return Math.round(revenue - costos);
 };
@@ -82,6 +86,7 @@ const applyAccountingTotals = (order, { transaction } = {}) => {
     discountTotal: order.discountTotal,
     total: order.total,
     providerCost: order.providerCost,
+    providerShippingCost: order.providerShippingCost,
     gatewayFee: order.gatewayFee,
     providerFee: order.providerFee,
   });

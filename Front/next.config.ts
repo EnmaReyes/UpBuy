@@ -28,6 +28,18 @@ const nextConfig: NextConfig = {
   },
   outputFileTracingRoot: __dirname,
   allowedDevOrigins: DEV_TUNNEL_ORIGINS,
+  // Imagenes de producto. Dropi entrega las fotos desde su CDN de CloudFront;
+  // se declaran aqui para que `next/image` pueda optimizarlas. El dominio es
+  // fijo (no cambia por pais ni por producto).
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "d39ru7awumhhs2.cloudfront.net",
+        pathname: "/**",
+      },
+    ],
+  },
   ...(BACKEND_URL
     ? {
         async rewrites() {

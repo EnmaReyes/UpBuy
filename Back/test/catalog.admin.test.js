@@ -424,6 +424,47 @@ test("el alta manual normaliza moneda y tallas", async (t) => {
   }
 });
 
+test("el alta manual guarda SKU y enlace del proveedor", async (t) => {
+  if (skipIfNoDb(t)) return;
+
+  const product = await catalogAdmin.createProduct({
+    patch: {
+      sku: uniqueSku("dropi-manual"),
+      name: "Producto cargado a mano desde Dropi",
+      price: 55000,
+      cost: 30000,
+      provider: "dropi",
+      providerSku: "  DROP-777  ",
+      sourceUrl: "https://app.dropi.co/producto/777",
+    },
+  });
+
+  try {
+    assert.equal(product.provider, "dropi");
+    assert.equal(product.providerSku, "DROP-777");
+    assert.equal(product.sourceUrl, "https://app.dropi.co/producto/777");
+  } finally {
+    await cleanupProduct(product.id);
+  }
+});
+
+test("el alta manual rechaza un enlace de proveedor que no sea https", async (t) => {
+  if (skipIfNoDb(t)) return;
+
+  await assert.rejects(
+    () =>
+      catalogAdmin.createProduct({
+        patch: {
+          sku: uniqueSku("dropi-http"),
+          name: "Enlace inseguro",
+          price: 1000,
+          sourceUrl: "http://app.dropi.co/producto/1",
+        },
+      }),
+    (error) => error.status === 400,
+  );
+});
+
 test("el alta manual deriva el markup del costo y el precio", async (t) => {
   if (skipIfNoDb(t)) return;
 

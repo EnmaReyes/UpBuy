@@ -515,6 +515,28 @@ export function ProductDrawer({
                       </dd>
                     </div>
                   </dl>
+                  {product.providerSku || product.sourceUrl ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-coffee-deep">
+                      {product.providerSku ? (
+                        <span>
+                          SKU del proveedor:{" "}
+                          <span className="font-semibold text-carbon">
+                            {product.providerSku}
+                          </span>
+                        </span>
+                      ) : null}
+                      {product.sourceUrl ? (
+                        <a
+                          href={product.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold text-terracotta-deep underline-offset-2 hover:underline"
+                        >
+                          Abrir producto original
+                        </a>
+                      ) : null}
+                    </div>
+                  ) : null}
                   <p className="mt-2 text-[11px] leading-relaxed text-coffee-deep">
                     {product.supplierProductId
                       ? "El stock y los datos del proveedor solo los actualiza la sincronización. No se editan desde UPBUY."

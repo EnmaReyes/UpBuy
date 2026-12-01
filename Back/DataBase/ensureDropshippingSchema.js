@@ -80,6 +80,10 @@ const getSchemaState = async (transaction) => {
         EXISTS (SELECT 1 FROM information_schema.columns
                  WHERE table_schema = 'public' AND table_name = 'orders'
                   AND column_name = 'externalRef')       AS "hasExternalRef",
+        EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = 'orders'
+                  AND column_name = 'providerShippingCost') AS "hasProviderShippingCost",
+        to_regclass('public.order_fulfillments') IS NOT NULL AS "hasOrderFulfillments",
 
        EXISTS (SELECT 1 FROM information_schema.columns
                 WHERE table_schema = 'public' AND table_name = 'orders'
@@ -137,6 +141,8 @@ const needsMigration = (state) => {
     !state.hasNetProfit ||
     !state.hasAddressSnapshot ||
     !state.hasExternalRef ||
+    !state.hasProviderShippingCost ||
+    !state.hasOrderFulfillments ||
     !state.hasAddresses ||
     !state.hasWebhookEvents ||
     !state.hasAuditLogs ||
@@ -424,6 +430,14 @@ const applySchema = async (transaction, state) => {
     { transaction },
   );
 
+  // Envio que cobra el proveedor. Al crear el pedido se estima con el envio
+  // que paga el cliente (formula B) y se reconcilia con la factura real.
+  await sequelize.query(
+    `ALTER TABLE orders
+       ADD COLUMN IF NOT EXISTS "providerShippingCost" INTEGER NOT NULL DEFAULT 0`,
+    { transaction },
+  );
+
   await sequelize.query(
     `ALTER TABLE orders
        ADD COLUMN IF NOT EXISTS "gatewayFee" INTEGER NOT NULL DEFAULT 0`,
@@ -462,6 +476,68 @@ const applySchema = async (transaction, state) => {
     `ALTER TABLE orders
        ADD COLUMN IF NOT EXISTS "profileCompleteAt" TIMESTAMPTZ`,
     { transaction },
+  );
+
+  // -------------------------------------------------------------------------
+  // 2.b Cumplimiento por pedido.
+  //
+  // Una fila activa por pedido (indice unico parcial). Las canceladas se
+  // conservan como historial. El cliente nunca lee esta tabla.
+  // -------------------------------------------------------------------------
+  await sequelize.query(
+    `CREATE TABLE IF NOT EXISTS order_fulfillments (
+       id UUID PRIMARY KEY,
+       "orderId" UUID NOT NULL REFERENCES orders(id) ON UPDATE CASCADE ON DELETE CASCADE,
+       "supplierId" UUID REFERENCES suppliers(id) ON UPDATE CASCADE ON DELETE SET NULL,
+       mode VARCHAR(20) NOT NULL DEFAULT 'unresolved',
+       status VARCHAR(20) NOT NULL DEFAULT 'pending',
+       "externalId" VARCHAR(120),
+       "trackingCode" VARCHAR(120),
+       attempts INTEGER NOT NULL DEFAULT 0,
+       "reviewReason" VARCHAR(60),
+       "lastError" TEXT,
+       metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+       "exportedAt" TIMESTAMPTZ,
+       "loadedAt" TIMESTAMPTZ,
+       "shippedAt" TIMESTAMPTZ,
+       "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
+       "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now()
+     )`,
+    { transaction },
+  );
+
+  await sequelize.query(
+    `CREATE INDEX IF NOT EXISTS order_fulfillments_order_id_idx
+       ON order_fulfillments ("orderId")`,
+    { transaction },
+  );
+
+  await sequelize.query(
+    `CREATE INDEX IF NOT EXISTS order_fulfillments_status_idx
+       ON order_fulfillments (status)`,
+    { transaction },
+  );
+
+  await sequelize.query(
+    `CREATE UNIQUE INDEX IF NOT EXISTS order_fulfillments_active_order_unique
+       ON order_fulfillments ("orderId") WHERE status <> 'cancelled'`,
+    { transaction },
+  );
+
+  await addCheckConstraint(
+    transaction,
+    "order_fulfillments",
+    "mode",
+    ["manual", "mastershop", "unresolved"],
+    "order_fulfillments_mode_check",
+  );
+
+  await addCheckConstraint(
+    transaction,
+    "order_fulfillments",
+    "status",
+    ["pending", "exported", "loaded", "shipped", "needs_review", "cancelled"],
+    "order_fulfillments_status_check",
   );
 
   // El proveedor "vendelo" (una N) y su metodo de pago online se eliminaron

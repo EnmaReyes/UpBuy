@@ -33,6 +33,27 @@ const normalizeCurrency = (value) => {
   return /^[A-Z]{3}$/.test(text) ? text : "COP";
 };
 
+// Enlace al producto original en el panel del proveedor. Opcional; si viene,
+// debe ser https (se abre desde el panel) y se acota para no guardar textos
+// gigantes. Es solo informacion interna: nunca se publica.
+const MAX_SOURCE_URL_LENGTH = 500;
+const normalizeSourceUrl = (value) => {
+  if (value === undefined || value === null) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+
+  let parsed;
+  try {
+    parsed = new URL(text);
+  } catch {
+    throw new HttpError(400, "El enlace del proveedor no es valido");
+  }
+  if (parsed.protocol !== "https:") {
+    throw new HttpError(400, "El enlace del proveedor debe usar https");
+  }
+  return text.slice(0, MAX_SOURCE_URL_LENGTH);
+};
+
 // Colores: lista corta, sin vacios ni repetidos (comparacion sin tildes ni
 // mayusculas); se conserva el texto original para mostrar. Acotada al ancho
 // util de la ficha publica.
@@ -118,6 +139,8 @@ module.exports = {
   toInteger,
   cleanText,
   normalizeCurrency,
+  normalizeSourceUrl,
+  MAX_SOURCE_URL_LENGTH,
   slugify,
   normalizeProductSlug,
   buildProductSku,

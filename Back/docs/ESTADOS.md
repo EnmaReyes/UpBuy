@@ -169,8 +169,9 @@ peso en caja: la diferencia es la que se está financiendo con el flete.
 
 - `createOrder` **no falla**: registra el pedido como "listo para carga manual"
   en `sync_logs` (`direction: "out"`, `ok: true`).
-- `exportOrderForDropiCsv(order)` devuelve un objeto listo para pegar en el
-  panel de Dropi.
+- El pedido se carga **a mano** en el panel de Dropi. Dropi no expone CSV ni
+  Excel como API; sus plantillas masivas se llenan manualmente.
+- `exportOrderForDropiCsv(order)` queda como helper legado sin uso.
 
 Si el proveedor habilita la API, se configuran `DROPI_API_URL` y
 `DROPI_TOKEN` y el mismo adaptador la usa, sin tocar el resto del sistema.

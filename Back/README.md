@@ -42,6 +42,7 @@ contener secretos**.
 | `npm run db:verify-catalog` | Verifica el esquema de catálogo |
 | `npm run db:verify-home` | Verifica la curaduría de la portada (idempotente) |
 | `npm run db:seed-home` | Siembra los favoritos de la portada (`--dry-run`, `--section`, `--limit`) |
+| `npm run db:deactivate-dormant-suppliers` | Apaga suppliers dormidos (MasterShop, Venndelo); `--apply`, `--clear-credentials` |
 | `npm run venndelo:check` | Prueba la conexión real con Venndelo |
 | `npm run venndelo:cities` | Regenera el catálogo DANE de municipios de Venndelo |
 | `npm run mastershop:sync` | Importa el catálogo de MasterShop (productos + variantes) |
@@ -106,7 +107,7 @@ Back/
   Controllers/          capa HTTP delgada (incluye suppliers/)
   Rutas/                routers de Express (incluye suppliers/)
   Middlewares/          auth, perfiles, rate limits
-  docs/                 ESTADOS.md, PROVEEDORES.md
+  docs/                 ESTADOS.md, PROVEEDORES.md, CUMPLIMIENTO.md
   test/                 pruebas
 ```
 
@@ -357,6 +358,11 @@ y obliga a iniciar sesión de nuevo.
   **mapeado** (`fulfillmentStatus`/`paymentState` + etiquetas). El valor crudo
   `providerStatus` nunca sale al cliente.
 - `lastSyncAt` / `lastSyncOk` en la raíz, tomados del último `SyncLog`.
+- `fulfillment`: canal y estado de cumplimiento (`order_fulfillments`), con
+  `mode`, `status`, etiquetas, `reviewReason`/`reviewLabel`, `needsReview`,
+  guía, intentos y marcas de tiempo. Es la red de seguridad de la fase 1: un
+  pedido pagado siempre tiene una fila manual o en `needs_review`. La lista
+  (`GET /api/admin/orders`) devuelve el mismo bloque resumido.
 - `allowedTransitions`: transiciones válidas desde `fulfillmentStatus`, con
   `requiresTracking` (`shipped`) y `requiresStepUp` (`cancelled`). El front no
   duplica la máquina de estados.
@@ -794,8 +800,11 @@ Proveedores de catálogo disponibles hoy:
 - Concurrencia: un advisory lock de Postgres impide dos corridas a la vez (409).
   Hay una clave de lock por proveedor.
 - El cron `/api/cron/sync-catalog` sincroniza **todos** los proveedores
-  configurados; si uno falla, los demás continúan. Cada corrida importa,
-  concilia lo publicado y auto-publica según la política del proveedor.
+  activos (`suppliers.isActive = true`) y configurados; si uno falla, los
+  demás continúan. Un proveedor apagado no se reimporta aunque sus
+  credenciales sigan presentes (ver `docs/CUMPLIMIENTO.md`). Cada corrida
+  importa, concilia lo publicado y auto-publica según la política del
+  proveedor.
 
 ### Publicar
 

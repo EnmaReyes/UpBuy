@@ -160,13 +160,23 @@ const Order = sequelize.define(
     // Contabilidad del pedido.
     //
     // Todo en pesos COP enteros, igual que subtotal/total.
-    //   netProfit = subtotal + shippingCost - providerCost - gatewayFee
-    //               - providerFee
+    //   netProfit = subtotal + shippingCost - providerCost
+    //               - providerShippingCost - gatewayFee - providerFee
     //
     // "Utilidad ganada" (pedido entregado) y "efectivo recibido" (COD
     // liquidado) son cosas distintas: el panel las separa.
     // ---------------------------------------------------------------------
     providerCost: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+      validate: { min: 0 },
+    },
+
+    // Lo que cobra el proveedor por el envio (factura/liquidacion). Al crear
+    // el pedido se estima con el envio que paga el cliente (formula B) y se
+    // reconcilia cuando llega la factura. Ver docs/CUMPLIMIENTO.md.
+    providerShippingCost: {
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 0,

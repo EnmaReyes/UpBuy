@@ -1,6 +1,10 @@
 const { DataTypes } = require("sequelize");
 const { sequelize } = require("../db.js");
 const { v4: uuidv4 } = require("uuid");
+const {
+  SUPPLIER_ORDERS_MODE,
+  SUPPLIER_ORDERS_MODE_VALUES,
+} = require("./enums.js");
 
 // Proveedor de dropshipping (Venndelo, Dropi, ...).
 //
@@ -42,6 +46,15 @@ const Supplier = sequelize.define(
       allowNull: false,
       defaultValue: "manual",
       validate: { isIn: [["manual", "auto_draft", "auto_visible"]] },
+    },
+    // Como recibe pedidos: manual (CSV/panel), mastershop (API) o dormant
+    // (apagado). Se combina con isActive: un proveedor inactivo nunca recibe
+    // pedidos, sin importar su modo. Ver docs/CUMPLIMIENTO.md.
+    ordersMode: {
+      type: DataTypes.STRING(20),
+      allowNull: false,
+      defaultValue: SUPPLIER_ORDERS_MODE.MANUAL,
+      validate: { isIn: [SUPPLIER_ORDERS_MODE_VALUES] },
     },
     // Categoria que se asigna al publicar si el producto no trae una.
     defaultCategoryId: {

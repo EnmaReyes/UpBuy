@@ -71,6 +71,11 @@ const getSchemaState = async (transaction) => {
        ) AS "hasPromotionVideos",
        EXISTS (
          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'products'
+            AND column_name = 'sourceUrl'
+       ) AS "hasProductSourceUrl",
+       EXISTS (
+         SELECT 1 FROM information_schema.columns
           WHERE table_schema = 'public' AND table_name = 'suppliers'
             AND column_name = 'publishPolicy'
        ) AS "hasSupplierPublishPolicy",
@@ -79,6 +84,11 @@ const getSchemaState = async (transaction) => {
           WHERE table_schema = 'public' AND table_name = 'suppliers'
             AND column_name = 'defaultCategoryId'
        ) AS "hasSupplierDefaultCategoryId",
+       EXISTS (
+         SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'suppliers'
+            AND column_name = 'ordersMode'
+       ) AS "hasSupplierOrdersMode",
        EXISTS (
          SELECT 1 FROM information_schema.columns
           WHERE table_schema = 'public' AND table_name = 'catalog_sync_runs'
@@ -118,8 +128,10 @@ const needsMigration = (state) => {
     !state.hasSupplierProductId ||
     !state.hasManualOverrides ||
     !state.hasPromotionVideos ||
+    !state.hasProductSourceUrl ||
     !state.hasSupplierPublishPolicy ||
     !state.hasSupplierDefaultCategoryId ||
+    !state.hasSupplierOrdersMode ||
     !state.hasCatalogRunPublishCounters ||
     !state.hasOrderItemSupplierProductId ||
     state.hasLegacyArticles ||
@@ -202,24 +214,96 @@ const addForeignKeyIfPossible = async (
 // ---------------------------------------------------------------------------
 
 // Un proveedor de catalogo por integracion registrada en
-// `integrations/suppliers`. Los valores son constantes del codigo: no vienen
-// de entrada del usuario.
+// `integrations/suppliers` (mas Dropi, que hoy opera en modo manual).
+// Los valores son constantes del codigo: no vienen de entrada del usuario.
+//
+// `isActive` fija el estado SOLO al crear la fila (`ON CONFLICT DO NOTHING`).
+// Los proveedores dormidos quedan inactivos por defecto (ver
+// docs/CUMPLIMIENTO.md); si un administrador los reactiva, la semilla no lo
+// vuelve a apagar. Para apagar bases existentes:
+//   npm run db:deactivate-dormant-suppliers -- --apply
 const SUPPLIER_SEEDS = [
-  { name: "Venndelo", slug: "venndelo", baseUrl: "https://api.venndelo.com" },
+  {
+    name: "Dropi",
+    slug: "dropi",
+    baseUrl: null,
+    isActive: true,
+    ordersMode: "manual",
+  },
+  {
+    name: "Venndelo",
+    slug: "venndelo",
+    baseUrl: "https://api.venndelo.com",
+    isActive: false,
+    ordersMode: "dormant",
+  },
   {
     name: "MasterShop",
     slug: "mastershop",
     baseUrl: "https://prod.api.mastershop.com",
+    isActive: false,
+    ordersMode: "mastershop",
   },
 ];
+
+// Modo de cumplimiento de los proveedores que son codigo, no configuracion.
+// Se reafirma en cada migracion para que una base nueva y una existente
+// queden iguales. No toca proveedores creados por el administrador.
+const SUPPLIER_ORDERS_MODE_BY_SLUG = [
+  { slug: "dropi", ordersMode: "manual" },
+  { slug: "venndelo", ordersMode: "dormant" },
+  { slug: "mastershop", ordersMode: "mastershop" },
+];
+
+// Reafirma el modo solo si difiere. Se usa tambien en el camino rapido porque
+// `sequelize.sync()` (solo fuera de produccion) puede haber creado la columna
+// con su valor por defecto: sin esta comprobacion, el esquema "estaria al dia"
+// y MasterShop/Venndelo quedarian como `manual`.
+const syncSupplierOrdersMode = async (transaction) => {
+  const [rows] = await sequelize.query(
+    `SELECT slug, "ordersMode" FROM suppliers
+      WHERE slug IN (${SUPPLIER_ORDERS_MODE_BY_SLUG.map(
+        (seed) => `'${seed.slug}'`,
+      ).join(", ")})`,
+    transaction ? { transaction } : {},
+  );
+
+  const actual = new Map(rows.map((row) => [row.slug, row.ordersMode]));
+  let changed = 0;
+
+  for (const seed of SUPPLIER_ORDERS_MODE_BY_SLUG) {
+    if (actual.get(seed.slug) === seed.ordersMode) continue;
+    if (!actual.has(seed.slug)) continue;
+    await sequelize.query(
+      `UPDATE suppliers SET "ordersMode" = :ordersMode, "updatedAt" = now()
+        WHERE slug = :slug`,
+      {
+        ...(transaction ? { transaction } : {}),
+        replacements: { slug: seed.slug, ordersMode: seed.ordersMode },
+      },
+    );
+    changed += 1;
+  }
+
+  return changed;
+};
 
 const seedSuppliers = async (transaction) => {
   for (const seed of SUPPLIER_SEEDS) {
     await sequelize.query(
-      `INSERT INTO suppliers (id, name, slug, "isActive", "baseUrl", "createdAt", "updatedAt")
-       VALUES (gen_random_uuid(), '${seed.name}', '${seed.slug}', true, '${seed.baseUrl}', now(), now())
+      `INSERT INTO suppliers (id, name, slug, "isActive", "baseUrl", "ordersMode", "createdAt", "updatedAt")
+       VALUES (gen_random_uuid(), :name, :slug, :isActive, :baseUrl, :ordersMode, now(), now())
        ON CONFLICT (slug) DO NOTHING`,
-      { transaction },
+      {
+        transaction,
+        replacements: {
+          name: seed.name,
+          slug: seed.slug,
+          isActive: Boolean(seed.isActive),
+          baseUrl: seed.baseUrl || null,
+          ordersMode: seed.ordersMode || "manual",
+        },
+      },
     );
   }
 };
@@ -337,6 +421,7 @@ const applySchema = async (transaction, state) => {
       slug VARCHAR(40) NOT NULL,
       "isActive" BOOLEAN NOT NULL DEFAULT true,
       "baseUrl" VARCHAR(255),
+      "ordersMode" VARCHAR(20) NOT NULL DEFAULT 'manual',
       "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
       "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now()
     )`,
@@ -491,6 +576,7 @@ const applySchema = async (transaction, state) => {
       status VARCHAR(20) NOT NULL DEFAULT 'draft',
       provider VARCHAR(30) NOT NULL DEFAULT 'manual',
       "providerSku" VARCHAR(100),
+      "sourceUrl" TEXT,
       sizes JSONB NOT NULL DEFAULT '[]'::jsonb,
       colors JSONB NOT NULL DEFAULT '[]'::jsonb,
       destacadas BOOLEAN NOT NULL DEFAULT false,
@@ -510,6 +596,10 @@ const applySchema = async (transaction, state) => {
   );
   await sequelize.query(
     `ALTER TABLE products ADD COLUMN IF NOT EXISTS colors JSONB NOT NULL DEFAULT '[]'::jsonb`,
+    { transaction },
+  );
+  await sequelize.query(
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS "sourceUrl" TEXT`,
     { transaction },
   );
   await sequelize.query(
@@ -605,7 +695,30 @@ const applySchema = async (transaction, state) => {
   await sequelize.query(
     `ALTER TABLE suppliers
        ADD COLUMN IF NOT EXISTS "publishPolicy" VARCHAR(20) NOT NULL DEFAULT 'manual',
-       ADD COLUMN IF NOT EXISTS "defaultCategoryId" UUID`,
+       ADD COLUMN IF NOT EXISTS "defaultCategoryId" UUID,
+       ADD COLUMN IF NOT EXISTS "ordersMode" VARCHAR(20) NOT NULL DEFAULT 'manual'`,
+    { transaction },
+  );
+
+  // Modo de cumplimiento de las integraciones que viven en el codigo. Se
+  // reafirma en cada migracion (son constantes, no entrada de usuario) para
+  // que una base existente quede igual que una nueva.
+  await syncSupplierOrdersMode(transaction);
+
+  await sequelize.query(
+    `DO $orders_mode$
+     BEGIN
+       IF NOT EXISTS (
+         SELECT 1 FROM pg_constraint
+          WHERE conrelid = 'suppliers'::regclass
+            AND conname = 'suppliers_orders_mode_check'
+       ) THEN
+         ALTER TABLE suppliers
+           ADD CONSTRAINT suppliers_orders_mode_check
+           CHECK ("ordersMode" IN ('manual', 'mastershop', 'dormant'));
+       END IF;
+     END
+     $orders_mode$`,
     { transaction },
   );
   await addForeignKeyIfPossible(transaction, {
@@ -855,6 +968,14 @@ const ensureCatalogSchema = async () => {
       await seedShowcaseCategories();
       console.log("✅ Categorías iniciales de la tienda creadas");
     }
+
+    // Constantes de codigo: si `sequelize.sync()` creo la columna con el
+    // valor por defecto, se corrige aqui. Solo escribe si hay diferencia.
+    const modesChanged = await syncSupplierOrdersMode();
+    if (modesChanged > 0) {
+      console.log("✅ Modos de cumplimiento de proveedores verificados");
+    }
+
     console.log("✅ Esquema de catálogo al día");
     return { migrated: false };
   }

@@ -24,6 +24,7 @@ const { Order } = require("./Order.js");
 const { OrderItem } = require("./OrderItem.js");
 const { Payment } = require("./Payment.js");
 const { OrderStatusHistory } = require("./OrderStatusHistory.js");
+const { OrderFulfillment } = require("./OrderFulfillment.js");
 const { Notificacion } = require("./Notificacion.js");
 const { Address } = require("./Address.js");
 const { WebhookEvent } = require("./WebhookEvent.js");
@@ -70,6 +71,7 @@ module.exports = {
   OrderItem,
   Payment,
   OrderStatusHistory,
+  OrderFulfillment,
   Notificacion,
   Address,
   WebhookEvent,

@@ -10,6 +10,10 @@ const { runProviderSync } = require("../Services/cron.js");
 const { runBatch, runWhatsappBatch, CAMPAIGN_DAILY_LIMIT } = require("../Services/campaigns/campaignService.js");
 const whatsapp = require("../Services/whatsapp/index.js");
 const { runCatalogSync } = require("../Services/catalog/catalogSync.service.js");
+const {
+  listActiveSupplierSlugs,
+  selectRunnableAdapters,
+} = require("../Services/catalog/catalogSelection.service.js");
 const { listSupplierAdapters } = require("../integrations/suppliers/index.js");
 const { CATALOG_SYNC_TRIGGER } = require("../DataBase/models/enums.js");
 const { sendError } = require("../Utils/respond.js");
@@ -80,14 +84,19 @@ const syncCatalog = async (req, res) => {
       });
     }
 
-    const configured = listSupplierAdapters().filter(
-      (adapter) => adapter.configured,
-    );
+    // Solo se sincronizan los proveedores que estan ACTIVOS en `suppliers`
+    // y configurados. Asi se apaga una integracion (MasterShop, Venndelo)
+    // sin borrar codigo ni dejar que el cron la reimporte.
+    const activeSlugs = await listActiveSupplierSlugs();
+    const configured = selectRunnableAdapters({
+      adapters: listSupplierAdapters(),
+      activeSlugs,
+    });
 
     if (configured.length === 0) {
       return res.status(200).json({
         ok: true,
-        skipped: "Ningún proveedor de catálogo está configurado",
+        skipped: "Ningún proveedor de catálogo está activo y configurado",
         schedule: CATALOG_SYNC_SCHEDULE,
       });
     }

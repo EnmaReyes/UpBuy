@@ -41,6 +41,7 @@ export function ArticuloNuevoForm({
   const [slug, setSlug] = useState("");
   const [price, setPrice] = useState("");
   const [cost, setCost] = useState("");
+  const [markup, setMarkup] = useState("30");
   const [compareAtPrice, setCompareAtPrice] = useState("");
   const [currency, setCurrency] = useState("COP");
   const [stock, setStock] = useState("0");
@@ -49,6 +50,9 @@ export function ArticuloNuevoForm({
   const [destacadas, setDestacadas] = useState(false);
   const [provider, setProvider] = useState("manual");
   const [customProvider, setCustomProvider] = useState("");
+  // Datos del producto original en el proveedor (hoy: carga manual de Dropi).
+  const [providerSku, setProviderSku] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("");
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [images, setImages] = useState<string[]>([]);
   const [imageUrl, setImageUrl] = useState("");
@@ -78,6 +82,25 @@ export function ArticuloNuevoForm({
     precioOriginal,
     precioDescuento,
   );
+
+  // Precio sugerido = costo + markup. Es una ayuda para cargar productos de
+  // Dropi a mano; el precio final sigue siendo editable.
+  const suggestPrice = () => {
+    const base = cost === "" ? NaN : Number(cost);
+    const percent = markup === "" ? NaN : Number(markup);
+    if (
+      !Number.isFinite(base) ||
+      base < 0 ||
+      !Number.isFinite(percent) ||
+      percent < 0 ||
+      percent > 1000
+    ) {
+      setError("Escribe un costo válido y un markup entre 0 y 1000.");
+      return;
+    }
+    setError(null);
+    setPrice(String(Math.round(base * (1 + percent / 100))));
+  };
 
   const addImage = () => {
     const url = imageUrl.trim();
@@ -243,6 +266,8 @@ export function ArticuloNuevoForm({
       status,
       provider: providerFinal,
       supplierId,
+      providerSku: providerSku.trim() || null,
+      sourceUrl: sourceUrl.trim() || null,
       sizes,
       colors,
       destacadas,
@@ -330,7 +355,7 @@ export function ArticuloNuevoForm({
           />
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
-          Costo
+          Costo del proveedor
           <input
             type="number"
             min={0}
@@ -338,6 +363,26 @@ export function ArticuloNuevoForm({
             value={cost}
             onChange={(e) => setCost(nonNegative(e.target.value))}
           />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
+          Markup % (para sugerir el precio)
+          <span className="flex gap-2">
+            <input
+              type="number"
+              min={0}
+              max={1000}
+              className="h-10 min-w-0 flex-1 rounded-lg border border-coffee/30 px-3 tabular-nums"
+              value={markup}
+              onChange={(e) => setMarkup(nonNegative(e.target.value))}
+            />
+            <button
+              type="button"
+              onClick={suggestPrice}
+              className="inline-flex h-10 items-center rounded-lg border border-coffee/30 px-3 text-xs font-semibold text-carbon transition-colors hover:bg-coffee/5 focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:outline-none"
+            >
+              Calcular precio
+            </button>
+          </span>
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
           Precio para Descuento
@@ -408,6 +453,37 @@ export function ArticuloNuevoForm({
               required
             />
           </label>
+        ) : null}
+        {provider !== "manual" ? (
+          <>
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
+              SKU del proveedor
+              <input
+                className="h-10 rounded-lg border border-coffee/30 px-3"
+                value={providerSku}
+                onChange={(e) => setProviderSku(e.target.value)}
+                placeholder="Ej. DROP-123"
+                maxLength={100}
+              />
+              <span className="text-xs font-normal text-coffee-deep">
+                Código con el que el proveedor identifica el producto.
+              </span>
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
+              Enlace al producto original
+              <input
+                type="url"
+                inputMode="url"
+                className="h-10 rounded-lg border border-coffee/30 px-3"
+                value={sourceUrl}
+                onChange={(e) => setSourceUrl(e.target.value)}
+                placeholder="https://..."
+              />
+              <span className="text-xs font-normal text-coffee-deep">
+                Solo lo ve el panel; sirve para revisar costo y stock en Dropi.
+              </span>
+            </label>
+          </>
         ) : null}
         <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
           Descuento % calculado
