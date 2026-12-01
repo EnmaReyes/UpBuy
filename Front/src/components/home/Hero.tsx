@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import { motion } from "motion/react";
 import GlitchText from "@/components/GlitchText";
+import { SafeImage } from "@/components/shared/SafeImage";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { formatPrice } from "@/lib/format";
 import type { ProductCardData } from "@/types/catalog";
@@ -110,22 +112,17 @@ export function Hero({ featured }: HeroProps) {
           transition={{ duration: 0.7, ease: "easeOut" }}
           className="lg:col-span-6"
         >
-          {/* Marcador de imagen principal: se reemplaza por la fotografía comercial. */}
-          <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl border border-cream/10 bg-[linear-gradient(145deg,#1C1C1C_0%,#2A2A2A_55%,#3A2A20_100%)] sm:aspect-[16/10] lg:aspect-[4/5]">
-            <div
-              aria-hidden="true"
-              className="absolute -right-16 -bottom-16 h-64 w-64 rounded-full bg-terracotta/20 blur-3xl"
+          {/* Fotografía principal: interior de tienda con la colección. */}
+          <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl border border-cream/10 bg-carbon sm:aspect-[16/10] lg:aspect-[4/5]">
+            <Image
+              src="/seccion/Hero.jpeg"
+              alt="Interior de la tienda UPBUY con prendas de la colección colgadas"
+              fill
+              priority
+              sizes="(min-width: 1024px) 50vw, 100vw"
+              className="object-cover"
+              style={{ objectPosition: "50% 45%" }}
             />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-[radial-gradient(90%_70%_at_20%_10%,rgba(245,233,215,0.10)_0%,rgba(11,11,11,0)_60%)]"
-            />
-
-            <div className="absolute inset-0 flex items-center justify-center p-6">
-              <span className="rounded-full border border-cream/20 px-4 py-1.5 text-[10px] font-medium tracking-[0.22em] text-cream/50 uppercase">
-                Fotografía principal
-              </span>
-            </div>
 
             {/* Producto destacado superpuesto, como en la referencia editorial.
                 Si la portada no tiene productos, la imagen editorial queda sola. */}
@@ -134,10 +131,18 @@ export function Hero({ featured }: HeroProps) {
                 href={`/producto/${featured.slug}`}
                 className="absolute inset-x-4 bottom-4 flex items-center gap-4 rounded-xl bg-cream/95 p-3 pr-5 text-carbon transition-colors hover:bg-cream sm:inset-x-6 sm:bottom-6"
               >
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-[linear-gradient(140deg,#EDE0CE_0%,#D9C9B3_100%)]">
-                  <span className="text-[8px] font-semibold tracking-[0.14em] text-coffee-deep uppercase">
-                    Foto
-                  </span>
+                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-white">
+                  <SafeImage
+                    src={featured.image}
+                    alt=""
+                    eager
+                    className="absolute inset-0 h-full w-full object-contain p-1"
+                    fallback={
+                      <span className="absolute inset-0 flex items-center justify-center text-[8px] font-semibold tracking-[0.14em] text-coffee-deep uppercase">
+                        Foto
+                      </span>
+                    }
+                  />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-[10px] font-semibold tracking-[0.2em] text-coffee-deep uppercase">

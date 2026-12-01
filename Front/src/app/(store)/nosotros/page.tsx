@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { Reveal } from "@/components/shared/Reveal";
 import { DotFieldBackground } from "@/components/shared/DotFieldBackground";
@@ -77,14 +78,15 @@ export default function NosotrosPage() {
         <div className="container-page">
           <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
             <Reveal className="lg:col-span-6">
-              <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-[linear-gradient(150deg,#1C1C1C_0%,#2A2A2A_55%,#3A2A20_100%)]">
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-[radial-gradient(100%_80%_at_20%_10%,rgba(211,84,0,0.22)_0%,rgba(11,11,11,0)_60%)]"
+              <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-carbon">
+                <Image
+                  src="/seccion/Conocenos.jpeg"
+                  alt="Interior de una tienda con prendas, calzado y accesorios exhibidos"
+                  fill
+                  sizes="(min-width: 1024px) 50vw, 100vw"
+                  className="object-cover"
+                  style={{ objectPosition: "42% 50%" }}
                 />
-                <span className="absolute inset-0 flex items-center justify-center p-8 text-center text-[10px] font-medium tracking-[0.22em] text-cream/50 uppercase">
-                  Fotografía de marca
-                </span>
               </div>
             </Reveal>
 

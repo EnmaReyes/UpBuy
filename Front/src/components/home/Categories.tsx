@@ -9,14 +9,46 @@ type HomeCategory = {
   slug: string;
   name: string;
   description: string | null;
-  /** Fotografia de la categoria. Todavia no existe en el catalogo: mientras
-   *  tanto la tarjeta reserva el espacio con el marcador de imagen. */
+  /** Fotografia de la categoria. Si no llega desde la API se usa la imagen
+   *  local de `public/categorias` que corresponde al slug. */
   image?: string | null;
 };
 
 type CategoriesProps = {
   categories: HomeCategory[];
 };
+
+// Fotografia local de cada categoria de portada. El nombre del archivo coincide
+// con el slug y la posición (object-position) mantiene el sujeto dentro del
+// recorte que hace cada tarjeta en sus distintos tamaños: la modelo y la
+// acompanante a la izquierda, el zapato al centro-derecha y el accesorio a la
+// derecha.
+const CATEGORY_MEDIA: Record<string, { image: string; position: string }> = {
+  femenino: { image: "/categorias/Femenino.jpeg", position: "40% 38%" },
+  masculino: { image: "/categorias/Masculino.jpeg", position: "34% 30%" },
+  calzado: { image: "/categorias/Calzado.jpeg", position: "68% 55%" },
+  accesorios: { image: "/categorias/Accesorios.jpeg", position: "72% 35%" },
+};
+
+const DEFAULT_POSITION = "50% 50%";
+
+// Cada imagen se pinta una sola vez: si dos categorias apuntaran al mismo
+// archivo, la segunda conserva el marcador para no repetir la fotografia.
+function resolveCategoryMedia(categories: HomeCategory[]) {
+  const used = new Set<string>();
+
+  return categories.map((category) => {
+    const media = CATEGORY_MEDIA[category.slug];
+    const image = category.image ?? media?.image ?? null;
+
+    if (!image || used.has(image)) {
+      return { category, image: null, position: DEFAULT_POSITION };
+    }
+
+    used.add(image);
+    return { category, image, position: media?.position ?? DEFAULT_POSITION };
+  });
+}
 
 // Curva de easing de la referencia (salida suave y rapida al final).
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -45,6 +77,7 @@ const HALOS = [
 // referencia: opacidad + desplazamiento vertical con stagger entre tarjetas.
 export function Categories({ categories }: CategoriesProps) {
   const shouldReduceMotion = usePrefersReducedMotion();
+  const cards = resolveCategoryMedia(categories);
 
   return (
     <section
@@ -80,7 +113,7 @@ export function Categories({ categories }: CategoriesProps) {
 
         {/* Retícula de tarjetas de categoría. */}
         <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
-          {categories.map((category, index) => (
+          {cards.map(({ category, image, position }, index) => (
             <motion.div
               key={category.slug}
               data-reveal
@@ -95,17 +128,17 @@ export function Categories({ categories }: CategoriesProps) {
             >
               <Link
                 href={`/productos?categoria=${category.slug}`}
-                className="group relative block h-[420px] overflow-hidden rounded-lg bg-carbon focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-[440px] lg:h-[560px]"
+                className="group relative block h-[clamp(340px,80vw,430px)] overflow-hidden rounded-lg bg-carbon focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-[clamp(340px,46vw,500px)]"
               >
                 {/* Imagen: marcador reservado con el espacio ya ocupado. */}
                 <div className="absolute inset-0 overflow-hidden">
-                  {category.image ? (
+                  {image ? (
                     <Image
-                      src={category.image}
+                      src={image}
                       alt={`Categoría ${category.name}`}
                       fill
-                      unoptimized
                       sizes="(min-width: 640px) 50vw, 100vw"
+                      style={{ objectPosition: position }}
                       className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
                     />
                   ) : (
@@ -118,7 +151,7 @@ export function Categories({ categories }: CategoriesProps) {
                       />
                     </div>
                   )}
-                  {!category.image && (
+                  {!image && (
                     <span className="absolute inset-x-0 top-10 flex justify-center">
                       <span className="rounded-full border border-cream/20 px-4 py-1.5 text-[10px] font-medium tracking-[0.22em] text-cream/50 uppercase">
                         Fotografía de categoría
@@ -134,7 +167,7 @@ export function Categories({ categories }: CategoriesProps) {
                 />
 
                 {/* Contenido superpuesto. */}
-                <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-3.5 px-8 pt-24 pb-10 text-center">
+                <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-3 px-6 pt-20 pb-8 text-center sm:gap-3.5 sm:px-8 sm:pt-24 sm:pb-10">
                   <h3 className="font-heading text-[clamp(1.5rem,3vw,1.75rem)] leading-tight font-bold tracking-tight text-white uppercase">
                     {category.name}
                   </h3>

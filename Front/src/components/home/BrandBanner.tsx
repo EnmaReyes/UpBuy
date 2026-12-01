@@ -1,11 +1,11 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { Reveal } from "@/components/shared/Reveal";
 import { formatPrice } from "@/lib/format";
 import { SHIPPING_FREE_THRESHOLD } from "@/lib/shipping";
 
 // Banner de marca: sección amplia con fotografía y texto comercial.
-// La imagen es un marcador preparado para la fotografía real.
 export function BrandBanner() {
   return (
     <section className="bg-background">
@@ -38,12 +38,15 @@ export function BrandBanner() {
                 </Link>
               </div>
 
-              <div className="relative min-h-[280px] bg-[linear-gradient(140deg,#2A2A2A_0%,#3A2A20_60%,#D35400_140%)] lg:min-h-full">
-                <div className="absolute inset-0 flex items-end p-6 sm:p-8">
-                  <span className="text-xs font-medium tracking-[0.2em] text-cream/50 uppercase">
-                    Fotografía de marca
-                  </span>
-                </div>
+              <div className="relative min-h-[280px] overflow-hidden bg-carbon sm:min-h-[360px] lg:min-h-full">
+                <Image
+                  src="/seccion/Beneficios.jpeg"
+                  alt="Prendas, calzado y accesorios exhibidos en la tienda UPBUY"
+                  fill
+                  sizes="(min-width: 1024px) 50vw, 100vw"
+                  className="object-cover"
+                  style={{ objectPosition: "50% 45%" }}
+                />
               </div>
             </div>
 
