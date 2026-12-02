@@ -1178,7 +1178,7 @@ export type AdminCatalogSupplierList = {
 };
 
 export type AdminProductCreatePayload = {
-  sku: string;
+  sku?: string;
   name: string;
   description?: string | null;
   slug?: string | null;

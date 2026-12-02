@@ -40,7 +40,7 @@ const parseArgs = (argv) => ({
 
 // Devuelve un slug libre dentro de `taken`, agregando sufijo si hace falta.
 const nextAvailableSlug = (name, sku, taken) => {
-  const base = buildProductSlug(name, sku) || "producto";
+  const base = buildProductSlug(name, String(sku || "").toLowerCase()) || "producto";
   let candidate = base;
   let attempt = 1;
   while (attempt <= 1000) {

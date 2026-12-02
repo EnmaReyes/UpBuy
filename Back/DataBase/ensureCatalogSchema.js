@@ -49,6 +49,7 @@ const getSchemaState = async (transaction) => {
        to_regclass('public.supplier_product_assets') IS NOT NULL  AS "hasSupplierAssets",
        to_regclass('public.catalog_sync_runs') IS NOT NULL        AS "hasCatalogSyncRuns",
        to_regclass('public.product_home_sections') IS NOT NULL    AS "hasHomeSections",
+       to_regclass('public.product_sku_seq') IS NOT NULL          AS "hasProductSkuSeq",
        EXISTS (
          SELECT 1 FROM pg_constraint
           WHERE conrelid = to_regclass('public.product_home_sections')
@@ -124,6 +125,7 @@ const needsMigration = (state) => {
     !state.hasSupplierAssets ||
     !state.hasCatalogSyncRuns ||
     !state.hasHomeSections ||
+    !state.hasProductSkuSeq ||
     !state.hasHomeSectionChecks ||
     !state.hasSupplierProductId ||
     !state.hasManualOverrides ||
@@ -608,6 +610,29 @@ const applySchema = async (transaction, state) => {
   );
   await sequelize.query(
     `CREATE UNIQUE INDEX IF NOT EXISTS products_slug_unique ON products (slug) WHERE slug IS NOT NULL`,
+    { transaction },
+  );
+  // Secuencia del SKU por defecto del alta manual (UPBUY-001, UPBUY-002...).
+  // Se crea una sola vez y se adelanta al maximo SKU UPBUY-### existente para
+  // no reemitir un numero ya usado. Nunca retrocede.
+  await sequelize.query(
+    `CREATE SEQUENCE IF NOT EXISTS product_sku_seq START 1 INCREMENT 1`,
+    { transaction },
+  );
+  await sequelize.query(
+    `SELECT setval(
+       'product_sku_seq',
+       GREATEST(
+         (SELECT last_value + CASE WHEN is_called THEN 1 ELSE 0 END
+            FROM product_sku_seq),
+         COALESCE((
+           SELECT MAX((substring(sku from 7))::int)
+             FROM products
+            WHERE sku ~ '^UPBUY-[0-9]+$'
+         ), 0) + 1
+       ),
+       false
+     )`,
     { transaction },
   );
   await sequelize.query(

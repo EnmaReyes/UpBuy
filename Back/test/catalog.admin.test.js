@@ -396,6 +396,57 @@ test("el alta manual sin slug genera una URL publica navegable", async (t) => {
   }
 });
 
+test("el alta manual genera el SKU con proveedor + id", async (t) => {
+  if (skipIfNoDb(t)) return;
+
+  const providerId = `${Date.now()}`;
+  const product = await catalogAdmin.createProduct({
+    patch: {
+      name: "Producto con id de proveedor",
+      price: 50000,
+      provider: "dropi",
+      providerSku: providerId,
+      status: "active",
+      active: true,
+    },
+  });
+
+  try {
+    assert.equal(product.sku, `DROP-${providerId}`);
+    assert.equal(product.providerSku, providerId);
+    assert.equal(product.provider, "dropi");
+  } finally {
+    await cleanupProduct(product.id);
+  }
+});
+
+test("el alta manual sin proveedor o sin id usa la secuencia UPBUY", async (t) => {
+  if (skipIfNoDb(t)) return;
+
+  // Sin proveedor ni id.
+  const sinDatos = await catalogAdmin.createProduct({
+    patch: { name: "Producto sin proveedor", price: 1000 },
+  });
+
+  try {
+    assert.match(sinDatos.sku, /^UPBUY-\d{3,}$/);
+    assert.match(sinDatos.slug, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  } finally {
+    await cleanupProduct(sinDatos.id);
+  }
+
+  // Con proveedor pero sin id: tambien cae a la secuencia.
+  const sinId = await catalogAdmin.createProduct({
+    patch: { name: "Producto sin id", price: 1000, provider: "dropi" },
+  });
+
+  try {
+    assert.match(sinId.sku, /^UPBUY-\d{3,}$/);
+  } finally {
+    await cleanupProduct(sinId.id);
+  }
+});
+
 test("el alta manual respeta el slug escrito y rechaza uno repetido", async (t) => {
   if (skipIfNoDb(t)) return;
 

@@ -17,6 +17,22 @@ import type {
   AdminProductCreatePayload,
 } from "@/types/admin";
 
+// Prefijo del SKU automatico por proveedor (mismo criterio que el backend).
+const SKU_PROVIDER_PREFIX: Record<string, string> = {
+  manual: "UPBUY",
+  upbuy: "UPBUY",
+  dropi: "DROP",
+  venndelo: "VEN",
+  mastershop: "MS",
+};
+
+const skuPrefixFor = (provider: string) => {
+  const slug = provider.trim().toLowerCase();
+  if (SKU_PROVIDER_PREFIX[slug]) return SKU_PROVIDER_PREFIX[slug];
+  const clean = slug.replace(/[^a-z0-9]/g, "").toUpperCase().slice(0, 6);
+  return clean || "UPBUY";
+};
+
 export function ArticuloNuevoForm({
   categories,
   suppliers,
@@ -82,6 +98,28 @@ export function ArticuloNuevoForm({
     precioOriginal,
     precioDescuento,
   );
+
+  // Vista previa del SKU: si el admin no lo escribe, el backend lo deriva del
+  // proveedor y su id (DROP-2165090) o de la secuencia UPBUY-###.
+  const selectedSupplier = suppliers.find((item) => item.id === provider);
+  const effectiveProvider =
+    provider === "otro"
+      ? customProvider
+      : selectedSupplier?.slug ?? (provider === "manual" ? "manual" : provider);
+  const providerSkuPreview = providerSku
+    .trim()
+    .replace(/\s+/g, "")
+    .replace(/[^A-Za-z0-9._-]/g, "")
+    .toUpperCase();
+  const skuPreview = (() => {
+    const manual = sku.trim();
+    if (manual) return manual;
+    const prefix = skuPrefixFor(effectiveProvider);
+    if (providerSkuPreview && prefix !== "UPBUY") {
+      return `${prefix}-${providerSkuPreview}`;
+    }
+    return "UPBUY-###";
+  })();
 
   // Precio sugerido = costo + markup. Es una ayuda para cargar productos de
   // Dropi a mano; el precio final sigue siendo editable.
@@ -253,7 +291,7 @@ export function ArticuloNuevoForm({
     }
 
     const payload: AdminProductCreatePayload = {
-      sku: sku.trim(),
+      sku: sku.trim() || undefined,
       name: name.trim(),
       description: description.trim() || null,
       slug: slugClean || null,
@@ -305,13 +343,18 @@ export function ArticuloNuevoForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
-          ID interno único (SKU) *
+          ID interno único (SKU)
           <input
             className="h-10 rounded-lg border border-coffee/30 px-3"
             value={sku}
             onChange={(e) => setSku(e.target.value)}
-            required
+            placeholder={skuPreview}
+            aria-describedby="sku-ayuda"
           />
+          <span id="sku-ayuda" className="text-xs font-normal text-coffee-deep">
+            Si lo dejas vacío se genera solo: <strong>{skuPreview}</strong>
+            {" "}(proveedor + ID, o secuencia UPBUY-###).
+          </span>
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
           Nombre *
@@ -466,7 +509,8 @@ export function ArticuloNuevoForm({
                 maxLength={100}
               />
               <span className="text-xs font-normal text-coffee-deep">
-                Código con el que el proveedor identifica el producto.
+                Código con el que el proveedor identifica el producto. Se usa para
+                generar el SKU (p. ej. DROP-2165090).
               </span>
             </label>
             <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">

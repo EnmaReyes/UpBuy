@@ -477,7 +477,7 @@ cambia.
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| POST | `/api/admin/products` | Alta manual de un producto (`catalog.write`). Acepta `sku`, `name`, `price` (obligatorios), más `slug`, `description`, `cost`, `compareAtPrice`, `currency`, `stock`, `active`, `status`, `provider`, `providerSku`, `sizes`, `colors`, `destacadas`, `combo`, `images`, `categoryIds`, `supplierId`. El `markup` se deriva de `cost` y `price`. Responde 201 con la ficha admin. |
+| POST | `/api/admin/products` | Alta manual de un producto (`catalog.write`). `name` y `price` son obligatorios; `sku` es opcional (se genera si falta), más `slug`, `description`, `cost`, `compareAtPrice`, `currency`, `stock`, `active`, `status`, `provider`, `providerSku`, `sizes`, `colors`, `destacadas`, `combo`, `images`, `categoryIds`, `supplierId`. El `markup` se deriva de `cost` y `price`. Responde 201 con la ficha admin. |
 | GET | `/api/admin/products/suppliers` | Proveedores de catálogo activos (`catalog.write`) para el selector del alta manual. Responde `{ suppliers: [{ id, slug, name }] }`. |
 | GET | `/api/admin/products/supplier-products` | Buscador de artículos originales sin publicar (`catalog.write`); misma forma que la bandeja global, con `q`, `provider`, `page`, `limit`. |
 | POST | `/api/admin/products/:id/restore-sync` | `{ fields?: string[] }`. Quita overrides y devuelve esos campos al control del proveedor. Sin `fields`, restaura todos. |
@@ -498,7 +498,11 @@ que se envíe otro slug: se aceptan los conocidos (`venndelo`, `mastershop`,
 valida que exista y esté activo); es opcional, pero sin él el producto no
 sincroniza con ese proveedor. El `markup` se calcula siempre en el backend como
 `round((price - cost) / cost * 100)` (0 si no hay costo) y cualquier valor
-enviado se ignora. El `sku` y el `slug` deben ser únicos (409 si ya existen).
+enviado se ignora. El `slug` debe ser único (409 si ya existe). Si el alta no
+envía `sku`, se genera automáticamente: con proveedor asignado e `id` del
+proveedor (`providerSku`) usa `PREFIX-ID` (`dropi` + `2165090` →
+`DROP-2165090`); si falta cualquiera de los dos usa la secuencia
+`UPBUY-001`, `UPBUY-002`... Un `sku` escrito a mano se respeta si está libre.
 Si el alta no envía `slug`, el backend lo genera desde el nombre y el `sku`
 (con sufijo numérico si colisiona): todo producto nace con URL de detalle
 `/producto/<slug>`. Los productos antiguos que quedaron sin slug se corrigen con

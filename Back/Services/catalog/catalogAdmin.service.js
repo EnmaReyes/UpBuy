@@ -109,7 +109,7 @@ const normalizeSizes = (sizes) => {
 // colisiona. Es la misma idea que usa el sync del proveedor: ningun producto
 // publicado queda sin URL de detalle.
 const buildAvailableSlug = async (name, seed) => {
-  const base = buildProductSlug(name, seed) || "producto";
+  const base = buildProductSlug(name, String(seed || "").toLowerCase()) || "producto";
   let candidate = base;
   let attempt = 1;
   // Tope defensivo: no se consulta la base en un bucle sin fin.
@@ -128,9 +128,103 @@ const buildAvailableSlug = async (name, seed) => {
   );
 };
 
+// Prefijo del SKU publico por proveedor. Dropi -> DROP, Venndelo -> VEN,
+// MasterShop -> MS. Un proveedor sin alias usa su slug en mayusculas (max. 6).
+const PROVIDER_SKU_PREFIX = {
+  manual: "UPBUY",
+  upbuy: "UPBUY",
+  dropi: "DROP",
+  venndelo: "VEN",
+  mastershop: "MS",
+};
+
+const providerSkuPrefix = (provider) => {
+  const slug = String(provider || "").trim().toLowerCase();
+  if (PROVIDER_SKU_PREFIX[slug]) return PROVIDER_SKU_PREFIX[slug];
+  const clean = slug.replace(/[^a-z0-9]/g, "").toUpperCase();
+  return clean ? clean.slice(0, 6) : "UPBUY";
+};
+
+// Limpia el id del proveedor para que quepa en el SKU (sin espacios ni signos
+// raros). Se conserva el valor original en `providerSku`.
+const cleanSkuPart = (value) =>
+  String(value || "")
+    .trim()
+    .replace(/\s+/g, "")
+    .replace(/[^A-Za-z0-9._-]/g, "")
+    .slice(0, 80);
+
+// SKU a partir del proveedor + su id: `DROP-2165090`. Devuelve null cuando
+// falta el proveedor real o el id; en ese caso se usa la secuencia UPBUY-###.
+const buildProviderBasedSku = (provider, providerSku) => {
+  const id = cleanSkuPart(providerSku).toUpperCase();
+  if (!id) return null;
+  const prefix = providerSkuPrefix(provider);
+  if (prefix === "UPBUY") return null;
+  return `${prefix}-${id}`.slice(0, 100);
+};
+
+// Siguiente numero de la secuencia del SKU por defecto (UPBUY-001, 002...).
+const nextDefaultProductSku = async () => {
+  try {
+    const [rows] = await sequelize.query(
+      "SELECT nextval('product_sku_seq') AS n",
+    );
+    const n = Number(rows?.[0]?.n) || 1;
+    return `UPBUY-${String(n).padStart(3, "0")}`;
+  } catch (error) {
+    // Respaldo si la secuencia aun no existe (migracion sin aplicar).
+    const [rows] = await sequelize.query(
+      `SELECT COALESCE(MAX((substring(sku from 7))::int), 0) AS max
+         FROM products
+        WHERE sku ~ '^UPBUY-[0-9]+$'`,
+    );
+    const n = (Number(rows?.[0]?.max) || 0) + 1;
+    return `UPBUY-${String(n).padStart(3, "0")}`;
+  }
+};
+
+// Garantiza que el SKU generado no choque con uno existente (sufijo -2, -3...).
+const nextAvailableSku = async (base) => {
+  let candidate = base;
+  let attempt = 1;
+  while (attempt <= 50) {
+    const taken = await Product.findOne({
+      where: { sku: candidate },
+      attributes: ["id"],
+    });
+    if (!taken) return candidate;
+    attempt += 1;
+    candidate = `${base}-${attempt}`.slice(0, 100);
+  }
+  throw new HttpError(409, "No se pudo generar un SKU unico para el producto");
+};
+
+// SKU final del alta manual:
+//   - el que escriba el admin, si viene y esta libre;
+//   - PREFIX-ID si hay proveedor asignado e id del proveedor;
+//   - UPBUY-### en cualquier otro caso.
+const resolveProductSku = async (explicitSku, provider, providerSku) => {
+  if (explicitSku) {
+    if (explicitSku.length > 100) {
+      throw new HttpError(400, "El SKU no puede superar 100 caracteres");
+    }
+    const taken = await Product.findOne({
+      where: { sku: explicitSku },
+      attributes: ["id"],
+    });
+    if (taken) throw new HttpError(409, "Ya existe un producto con ese SKU");
+    return explicitSku;
+  }
+
+  const candidate = buildProviderBasedSku(provider, providerSku);
+  if (candidate) return nextAvailableSku(candidate);
+  return nextDefaultProductSku();
+};
+
 // POST /api/admin/products  (alta manual)
 const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
-  const sku = String(patch.sku || "").trim();
+  const explicitSku = String(patch.sku || "").trim();
   const name = String(patch.name || "").trim().slice(0, 255);
   if (
     patch.price === undefined ||
@@ -153,34 +247,7 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
       ? Math.min(1000, Math.max(0, Math.round(((price - cost) / cost) * 100)))
       : 0;
 
-  if (!sku) throw new HttpError(400, "El SKU es obligatorio");
-  if (sku.length > 100) {
-    throw new HttpError(400, "El SKU no puede superar 100 caracteres");
-  }
   if (!name) throw new HttpError(400, "El nombre es obligatorio");
-
-  // SKU unico: es el identificador canonico de la tienda.
-  const skuTaken = await Product.findOne({
-    where: { sku },
-    attributes: ["id"],
-  });
-  if (skuTaken) throw new HttpError(409, "Ya existe un producto con ese SKU");
-
-  // Slug publico. Si el admin lo escribe se respeta y valida; si lo deja vacio
-  // (el campo es opcional en el panel) se genera desde el nombre y el SKU, para
-  // que el producto siempre tenga una URL de detalle navegable.
-  let slug;
-  const slugInput = String(patch.slug ?? "").trim();
-  if (slugInput) {
-    slug = normalizeSlug(slugInput);
-    const slugTaken = await Product.findOne({
-      where: { slug },
-      attributes: ["id"],
-    });
-    if (slugTaken) throw new HttpError(409, "Ya existe un producto con ese slug");
-  } else {
-    slug = await buildAvailableSlug(name, sku);
-  }
 
   // Proveedor de origen: `manual` por defecto, un slug conocido o uno nuevo
   // escrito desde el panel (por ejemplo un proveedor propio todavia no
@@ -203,6 +270,33 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
       throw new HttpError(400, "El proveedor asignado esta inactivo");
     }
     supplierId = supplier.id;
+  }
+
+  const providerSkuInput = String(patch.providerSku || "").trim().slice(0, 100);
+
+  // El SKU se deriva (proveedor + id, o secuencia UPBUY) cuando el admin no lo
+  // escribe. Asi el panel no inventa identificadores distintos para el mismo
+  // producto.
+  const sku = await resolveProductSku(
+    explicitSku,
+    provider,
+    providerSkuInput,
+  );
+
+  // Slug publico. Si el admin lo escribe se respeta y valida; si lo deja vacio
+  // (el campo es opcional en el panel) se genera desde el nombre y el SKU, para
+  // que el producto siempre tenga una URL de detalle navegable.
+  let slug;
+  const slugInput = String(patch.slug ?? "").trim();
+  if (slugInput) {
+    slug = normalizeSlug(slugInput);
+    const slugTaken = await Product.findOne({
+      where: { slug },
+      attributes: ["id"],
+    });
+    if (slugTaken) throw new HttpError(409, "Ya existe un producto con ese slug");
+  } else {
+    slug = await buildAvailableSlug(name, sku);
   }
 
   const status = PRODUCT_STATUS_VALUES.includes(String(patch.status))
@@ -281,9 +375,7 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
           active,
           status,
           provider,
-          providerSku: patch.providerSku
-            ? String(patch.providerSku).trim().slice(0, 100)
-            : null,
+          providerSku: providerSkuInput || null,
           sourceUrl,
           sizes,
           colors,
