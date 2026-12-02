@@ -18,6 +18,10 @@ type HeroProps = {
 // La imagen es un marcador preparado para la fotografía comercial real.
 export function Hero({ featured }: HeroProps) {
   const shouldReduceMotion = usePrefersReducedMotion();
+  // El detalle resuelve por slug o SKU. Sin ninguno de los dos, el enlace cae
+  // al catalogo en vez de construir /producto/null.
+  const featuredKey = featured ? (featured.slug ?? featured.sku) : null;
+  const featuredHref = featuredKey ? `/producto/${featuredKey}` : "/productos";
 
   const container = {
     hidden: {},
@@ -128,7 +132,7 @@ export function Hero({ featured }: HeroProps) {
                 Si la portada no tiene productos, la imagen editorial queda sola. */}
             {featured ? (
               <Link
-                href={`/producto/${featured.slug}`}
+                href={featuredHref}
                 className="absolute inset-x-4 bottom-4 flex items-center gap-4 rounded-xl bg-cream/95 p-3 pr-5 text-carbon transition-colors hover:bg-cream sm:inset-x-6 sm:bottom-6"
               >
                 <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-white">

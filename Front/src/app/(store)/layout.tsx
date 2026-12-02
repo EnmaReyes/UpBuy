@@ -1,6 +1,7 @@
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { CookieConsentBanner } from "@/components/legal/CookieConsentBanner";
+import { CatalogLiveSync } from "@/components/store/CatalogLiveSync";
 import { CartProvider } from "@/context/cart-context";
 
 // Layout del grupo (store): navbar + contenido + footer.
@@ -10,6 +11,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
   return (
     <CartProvider>
       <div className="flex min-h-dvh flex-col bg-background">
+        <CatalogLiveSync />
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />

@@ -27,6 +27,7 @@ const {
   normalizeProductSlug,
   normalizeColors,
   normalizeSourceUrl,
+  buildProductSlug,
 } = require("./productIdentity.service.js");
 const { RESTORE_FIELDS } = require("./productOwnership.service.js");
 
@@ -103,6 +104,30 @@ const normalizeSizes = (sizes) => {
   return result;
 };
 
+// Genera un slug publico unico cuando el admin no lo escribe. Parte del nombre
+// y del SKU (unico por definicion) y agrega un sufijo numerico si aun asi
+// colisiona. Es la misma idea que usa el sync del proveedor: ningun producto
+// publicado queda sin URL de detalle.
+const buildAvailableSlug = async (name, seed) => {
+  const base = buildProductSlug(name, seed) || "producto";
+  let candidate = base;
+  let attempt = 1;
+  // Tope defensivo: no se consulta la base en un bucle sin fin.
+  while (attempt <= 50) {
+    const taken = await Product.findOne({
+      where: { slug: candidate },
+      attributes: ["id"],
+    });
+    if (!taken) return candidate;
+    attempt += 1;
+    candidate = `${base}-${attempt}`;
+  }
+  throw new HttpError(
+    409,
+    "No se pudo generar una URL publica unica para el producto",
+  );
+};
+
 // POST /api/admin/products  (alta manual)
 const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
   const sku = String(patch.sku || "").trim();
@@ -141,15 +166,20 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
   });
   if (skuTaken) throw new HttpError(409, "Ya existe un producto con ese SKU");
 
-  // Slug unico (solo si se envia).
-  let slug = null;
-  if (patch.slug !== undefined && patch.slug !== null && String(patch.slug).trim() !== "") {
-    slug = normalizeSlug(patch.slug);
+  // Slug publico. Si el admin lo escribe se respeta y valida; si lo deja vacio
+  // (el campo es opcional en el panel) se genera desde el nombre y el SKU, para
+  // que el producto siempre tenga una URL de detalle navegable.
+  let slug;
+  const slugInput = String(patch.slug ?? "").trim();
+  if (slugInput) {
+    slug = normalizeSlug(slugInput);
     const slugTaken = await Product.findOne({
       where: { slug },
       attributes: ["id"],
     });
     if (slugTaken) throw new HttpError(409, "Ya existe un producto con ese slug");
+  } else {
+    slug = await buildAvailableSlug(name, sku);
   }
 
   // Proveedor de origen: `manual` por defecto, un slug conocido o uno nuevo

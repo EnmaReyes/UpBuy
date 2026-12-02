@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleAlert, Eye, EyeOff, Loader2, PackageSearch } from "lucide-react";
 import { ApiError } from "@/services/api/client";
+import { notifyCatalogChanged } from "@/services/catalog/notify";
 import type { CatalogSupplierSlug } from "@/services/admin/providers";
 import {
   publishCatalogSupplierProduct,
@@ -254,6 +255,7 @@ function PublishButton({
       } else {
         await publishCatalogSupplierProduct(slug, product.id);
       }
+      void notifyCatalogChanged();
       router.refresh();
     } catch (caught) {
       setError(

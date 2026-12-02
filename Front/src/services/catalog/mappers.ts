@@ -22,6 +22,7 @@ export function toCardData(
   return {
     id: product.id,
     slug: product.slug,
+    sku: product.sku,
     name: product.name,
     price: product.price,
     compareAtPrice: compareAt,

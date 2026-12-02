@@ -406,6 +406,11 @@ const DB_DIALECT = resolveDialect(process.env.DB_DIALECT, DATABASE_URL);
 module.exports = {
   FRONTEND_URL,
   FRONTEND_URLS,
+  // Secreto compartido para que el backend invalide el cache del front
+  // (POST /revalidate). Vacio = el backend no intenta revalidar.
+  CATALOG_REVALIDATE_SECRET: (
+    process.env.CATALOG_REVALIDATE_SECRET || ""
+  ).trim(),
   DATABASE_URL,
   DB_DIALECT,
   // Secreto JWT: en produccion DEBE venir de process.env.JWT_SECRET.

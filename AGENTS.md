@@ -78,6 +78,7 @@ Scripts de base de datos (desde `Back/`): `db:create`, `db:bootstrap`,
 `db:check`, `db:migrate`, `db:verify-migration`, `db:migrate:catalog`,
 `db:verify-catalog`, `db:verify-home`, `db:migrate:admin`,
 `db:migrate:campaigns`, `db:migrate:indexes`, `db:seed-home`,
+`db:backfill-slugs`,
 `db:grant-admin`, `security:prune`, `venndelo:check`, `mastershop:sync`,
 `mastershop:report` y `reconcile:mastershop`. También hay
 `npm run tunnel` para exponer el backend local (webhooks).

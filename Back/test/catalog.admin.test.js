@@ -365,6 +365,65 @@ test("el alta manual crea un producto con proveedor manual por defecto", async (
   }
 });
 
+test("el alta manual sin slug genera una URL publica navegable", async (t) => {
+  if (skipIfNoDb(t)) return;
+
+  // Caso del bug: producto manual publicado sin slug. Antes quedaba con
+  // slug null y su tarjeta llevaba a /productos en vez del detalle.
+  const product = await catalogAdmin.createProduct({
+    patch: {
+      sku: uniqueSku("sin-slug"),
+      name: "Vestido Cuello Tortuga Victory",
+      price: 89000,
+      status: "active",
+      active: true,
+    },
+  });
+
+  try {
+    assert.ok(product.slug, "el producto debe tener slug publico");
+    assert.match(product.slug, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+    assert.ok(
+      product.slug.startsWith("vestido-cuello-tortuga-victory"),
+      "el slug se deriva del nombre",
+    );
+
+    const detail = await catalogQuery.getBySlugOrSku(product.slug);
+    assert.equal(detail.id, product.id);
+    assert.equal(detail.slug, product.slug);
+  } finally {
+    await cleanupProduct(product.id);
+  }
+});
+
+test("el alta manual respeta el slug escrito y rechaza uno repetido", async (t) => {
+  if (skipIfNoDb(t)) return;
+
+  const slug = `slug-manual-${Date.now()}`;
+  const first = await catalogAdmin.createProduct({
+    patch: { sku: uniqueSku("slug-uno"), name: "Con slug", price: 1000, slug },
+  });
+
+  try {
+    assert.equal(first.slug, slug);
+
+    await assert.rejects(
+      () =>
+        catalogAdmin.createProduct({
+          patch: {
+            sku: uniqueSku("slug-dos"),
+            name: "Slug repetido",
+            price: 1000,
+            slug,
+          },
+        }),
+      (error) => error.status === 409,
+    );
+  } finally {
+    await cleanupProduct(first.id);
+  }
+});
+
 test("el alta manual rechaza un SKU repetido", async (t) => {
   if (skipIfNoDb(t)) return;
 

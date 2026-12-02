@@ -1,5 +1,8 @@
 const { sendError } = require("../Utils/respond.js");
 const categories = require("../Services/catalog/categories.service.js");
+const {
+  notifyCatalogChanged,
+} = require("../Services/catalog/catalogRevalidate.service.js");
 
 // GET /api/categories  (publico: solo activas)
 const listPublic = async (req, res) => {
@@ -25,6 +28,7 @@ const listAdmin = async (req, res) => {
 const create = async (req, res) => {
   try {
     const category = await categories.create(req.body || {});
+    notifyCatalogChanged();
     return res.status(201).json(category);
   } catch (error) {
     return sendError(res, error, "No se pudo crear la categoría");
@@ -34,7 +38,9 @@ const create = async (req, res) => {
 // PUT /api/admin/categories/:id
 const update = async (req, res) => {
   try {
-    return res.json(await categories.update(req.params.id, req.body || {}));
+    const category = await categories.update(req.params.id, req.body || {});
+    notifyCatalogChanged();
+    return res.json(category);
   } catch (error) {
     return sendError(res, error, "No se pudo actualizar la categoría");
   }
@@ -43,7 +49,9 @@ const update = async (req, res) => {
 // DELETE /api/admin/categories/:id  (baja logica si tiene productos)
 const remove = async (req, res) => {
   try {
-    return res.json(await categories.remove(req.params.id));
+    const result = await categories.remove(req.params.id);
+    notifyCatalogChanged();
+    return res.json(result);
   } catch (error) {
     return sendError(res, error, "No se pudo eliminar la categoría");
   }

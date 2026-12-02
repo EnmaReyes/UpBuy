@@ -42,6 +42,7 @@ contener secretos**.
 | `npm run db:verify-catalog` | Verifica el esquema de catálogo |
 | `npm run db:verify-home` | Verifica la curaduría de la portada (idempotente) |
 | `npm run db:seed-home` | Siembra los favoritos de la portada (`--dry-run`, `--section`, `--limit`) |
+| `npm run db:backfill-slugs` | Rellena el `slug` público de productos que quedaron sin él (`--simular` o `--dry-run` con node directo) |
 | `npm run db:deactivate-dormant-suppliers` | Apaga suppliers dormidos (MasterShop, Venndelo); `--apply`, `--clear-credentials` |
 | `npm run venndelo:check` | Prueba la conexión real con Venndelo |
 | `npm run venndelo:cities` | Regenera el catálogo DANE de municipios de Venndelo |
@@ -146,6 +147,7 @@ Reglas clave (detalle en [`docs/ESTADOS.md`](docs/ESTADOS.md)):
 | GET | `/api/products/:slug` | Detalle (slug, sku o id) |
 | GET | `/api/home` | Portada: selección, novedades, favoritos y categorías |
 | GET | `/api/categories` | Categorías activas |
+| GET | `/api/catalog/version` | `{ updatedAt }` de la última mutación del catálogo (auto-refresco de la tienda; `Cache-Control: no-store`) |
 | GET | `/api/orders/:id/tracking?phone=&email=` | Tracking sin sesión |
 | POST | `/api/webhooks/wompi` | Firma de Wompi |
 | POST | `/api/webhooks/venndelo` | Firma HMAC de Venndelo |
@@ -497,6 +499,10 @@ valida que exista y esté activo); es opcional, pero sin él el producto no
 sincroniza con ese proveedor. El `markup` se calcula siempre en el backend como
 `round((price - cost) / cost * 100)` (0 si no hay costo) y cualquier valor
 enviado se ignora. El `sku` y el `slug` deben ser únicos (409 si ya existen).
+Si el alta no envía `slug`, el backend lo genera desde el nombre y el `sku`
+(con sufijo numérico si colisiona): todo producto nace con URL de detalle
+`/producto/<slug>`. Los productos antiguos que quedaron sin slug se corrigen con
+`npm run db:backfill-slugs`.
 
 La propiedad de cada campo está documentada en
 `Services/catalog/productOwnership.service.js`: en un producto de proveedor,

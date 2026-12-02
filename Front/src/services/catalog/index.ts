@@ -1,4 +1,5 @@
 import { apiFetch, ApiError } from "@/services/api/client";
+import { CATALOG_TAG, categoriesTag, productTag } from "@/services/catalog/tags";
 import type {
   CatalogQuery,
   Category,
@@ -15,6 +16,8 @@ const DEFAULT_LIMIT = 12;
 export async function listProducts(
   query: CatalogQuery = {},
 ): Promise<PaginatedProducts> {
+  // El listado vive en una página `force-dynamic`: sin caché propia para que la
+  // visibilidad de un producto se refleje al instante.
   return apiFetch<PaginatedProducts>("/api/products", {
     query: {
       q: query.q,
@@ -25,6 +28,8 @@ export async function listProducts(
       limit: query.limit ?? DEFAULT_LIMIT,
       offset: query.offset ?? 0,
     },
+    revalidate: 0,
+    tags: [CATALOG_TAG],
   });
 }
 
@@ -35,6 +40,12 @@ export async function getProductBySlug(
   try {
     return await apiFetch<PublicProduct>(
       `/api/products/${encodeURIComponent(slug)}`,
+      {
+        // El detalle es dinámico: un producto oculto debe dejar de responder
+        // de inmediato, sin ventana de caché.
+        revalidate: 0,
+        tags: [CATALOG_TAG, productTag(slug)],
+      },
     );
   } catch (error) {
     if (error instanceof ApiError && error.isNotFound) return null;
@@ -43,7 +54,9 @@ export async function getProductBySlug(
 }
 
 export async function listCategories(): Promise<Category[]> {
-  const data = await apiFetch<{ categories: Category[] }>("/api/categories");
+  const data = await apiFetch<{ categories: Category[] }>("/api/categories", {
+    tags: [CATALOG_TAG, categoriesTag()],
+  });
   return data.categories ?? [];
 }
 

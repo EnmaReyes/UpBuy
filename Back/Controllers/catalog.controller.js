@@ -1,6 +1,9 @@
 const { sendError } = require("../Utils/respond.js");
 const catalog = require("../Services/catalog/catalogQuery.service.js");
 const catalogAdmin = require("../Services/catalog/catalogAdmin.service.js");
+const {
+  notifyCatalogChanged,
+} = require("../Services/catalog/catalogRevalidate.service.js");
 
 // GET /api/products  (publico)
 const list = async (req, res) => {
@@ -88,13 +91,13 @@ const detailAdmin = async (req, res) => {
 const create = async (req, res) => {
   try {
     const body = req.body || {};
-    return res.status(201).json(
-      await catalogAdmin.createProduct({
-        patch: body,
-        uid: req.user?.id || null,
-        ip: req.ip || null,
-      }),
-    );
+    const product = await catalogAdmin.createProduct({
+      patch: body,
+      uid: req.user?.id || null,
+      ip: req.ip || null,
+    });
+    notifyCatalogChanged();
+    return res.status(201).json(product);
   } catch (error) {
     return sendError(res, error, "No se pudo crear el producto");
   }
@@ -104,13 +107,13 @@ const create = async (req, res) => {
 const update = async (req, res) => {
   try {
     const body = req.body || {};
-    return res.json(
-      await catalog.updateProduct({
-        productId: req.params.id,
-        patch: body,
-        confirmSlugChange: body.confirmSlugChange === true,
-      }),
-    );
+    const product = await catalog.updateProduct({
+      productId: req.params.id,
+      patch: body,
+      confirmSlugChange: body.confirmSlugChange === true,
+    });
+    notifyCatalogChanged();
+    return res.json(product);
   } catch (error) {
     return sendError(res, error, "No se pudo actualizar el producto");
   }
@@ -120,12 +123,12 @@ const update = async (req, res) => {
 const visibility = async (req, res) => {
   try {
     const { visible } = req.body || {};
-    return res.json(
-      await catalogAdmin.setVisibility({
-        productId: req.params.id,
-        visible,
-      }),
-    );
+    const product = await catalogAdmin.setVisibility({
+      productId: req.params.id,
+      visible,
+    });
+    notifyCatalogChanged();
+    return res.json(product);
   } catch (error) {
     return sendError(res, error, "No se pudo cambiar la visibilidad");
   }
@@ -135,7 +138,9 @@ const visibility = async (req, res) => {
 const bulk = async (req, res) => {
   try {
     const { ids, action, payload } = req.body || {};
-    return res.json(await catalogAdmin.bulk({ ids, action, payload }));
+    const result = await catalogAdmin.bulk({ ids, action, payload });
+    notifyCatalogChanged();
+    return res.json(result);
   } catch (error) {
     return sendError(res, error, "No se pudo aplicar la acción en lote");
   }
@@ -145,9 +150,12 @@ const bulk = async (req, res) => {
 const setImages = async (req, res) => {
   try {
     const { images } = req.body || {};
-    return res.json(
-      await catalogAdmin.setImages({ productId: req.params.id, images }),
-    );
+    const product = await catalogAdmin.setImages({
+      productId: req.params.id,
+      images,
+    });
+    notifyCatalogChanged();
+    return res.json(product);
   } catch (error) {
     return sendError(res, error, "No se pudieron actualizar las imágenes");
   }
@@ -156,9 +164,11 @@ const setImages = async (req, res) => {
 // POST /api/admin/products/:id/images/restore
 const restoreImages = async (req, res) => {
   try {
-    return res.json(
-      await catalogAdmin.restoreImages({ productId: req.params.id }),
-    );
+    const product = await catalogAdmin.restoreImages({
+      productId: req.params.id,
+    });
+    notifyCatalogChanged();
+    return res.json(product);
   } catch (error) {
     return sendError(res, error, "No se pudieron restaurar las imágenes");
   }
@@ -167,13 +177,13 @@ const restoreImages = async (req, res) => {
 // POST /api/admin/products/:id/restore-sync  (devolver campos al proveedor)
 const restoreSync = async (req, res) => {
   try {
-    return res.json(
-      await catalogAdmin.restoreSync({
-        productId: req.params.id,
-        fields: req.body?.fields,
-        uid: req.user?.id,
-      }),
-    );
+    const product = await catalogAdmin.restoreSync({
+      productId: req.params.id,
+      fields: req.body?.fields,
+      uid: req.user?.id,
+    });
+    notifyCatalogChanged();
+    return res.json(product);
   } catch (error) {
     return sendError(res, error, "No se pudo restaurar la sincronización");
   }

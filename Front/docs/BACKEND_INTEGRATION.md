@@ -438,8 +438,13 @@ Reglas:
   producto.
 - `publishedAt` es la primera publicación real; «Novedades» usa
   `COALESCE(publishedAt, createdAt)`.
-- El front lo consume con `getHomePayload()` (`revalidate: 60`); si falla,
-  estado vacío honesto con enlace a `/productos`.
+- El front lo consume con `getHomePayload()` (`revalidate: 60` + tag `catalog`);
+  si falla, estado vacío honesto con enlace a `/productos`.
+- La tienda se refresca al instante tras una mutación del panel: el front
+  invalida el tag `catalog` (Server Action `revalidateCatalog`) y el backend
+  avisa a `POST /revalidate` en el cron de sincronización. Las pestañas abiertas
+  se actualizan con `CatalogLiveSync` (polling de `GET /api/catalog/version` +
+  `BroadcastChannel`).
 
 ### Pedido (Order)
 

@@ -16,6 +16,9 @@ const {
 } = require("../Services/catalog/catalogSelection.service.js");
 const { listSupplierAdapters } = require("../integrations/suppliers/index.js");
 const { CATALOG_SYNC_TRIGGER } = require("../DataBase/models/enums.js");
+const {
+  notifyCatalogChanged,
+} = require("../Services/catalog/catalogRevalidate.service.js");
 const { sendError } = require("../Utils/respond.js");
 const { createLogger } = require("../Utils/logger.js");
 
@@ -124,6 +127,10 @@ const syncCatalog = async (req, res) => {
           message: error.message,
         });
       }
+    }
+
+    if (suppliers.some((item) => item.ok)) {
+      notifyCatalogChanged();
     }
 
     return res.status(200).json({

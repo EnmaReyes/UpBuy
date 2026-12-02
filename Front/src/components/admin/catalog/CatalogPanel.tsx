@@ -36,6 +36,7 @@ import {
 import { formatPrice } from "@/lib/format";
 import { buildCatalogHref } from "@/lib/catalog-links";
 import { ApiError } from "@/services/api/client";
+import { notifyCatalogChanged } from "@/services/catalog/notify";
 import {
   bulkAdminProducts,
 } from "@/services/admin/catalog.actions";
@@ -199,6 +200,7 @@ export function CatalogPanel({
         `${request.label}: ${bulkSummary(result.requested, result.updated, result.skipped)}`,
       );
       setSelected(new Set());
+      void notifyCatalogChanged();
       router.refresh();
     } catch (caught) {
       if (!retried && isStepUp(caught)) {
@@ -363,6 +365,7 @@ export function CatalogPanel({
     setNotice(message);
     setError(null);
     setEditing(null);
+    void notifyCatalogChanged();
     router.refresh();
   };
 

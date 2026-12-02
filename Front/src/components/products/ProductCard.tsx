@@ -35,7 +35,12 @@ export function ProductCard({ product, className, priority }: ProductCardProps) 
   const soldOut =
     product.available === false ||
     (typeof product.stock === "number" && product.stock <= 0);
-  const href = product.slug ? `/producto/${product.slug}` : "/productos";
+  const href = (() => {
+    // El detalle resuelve por slug, SKU o id. Si un producto no tiene slug
+    // publico (alta manual antigua), se usa el SKU para no caer al listado.
+    const detailKey = product.slug ?? product.sku;
+    return detailKey ? `/producto/${detailKey}` : "/productos";
+  })();
 
   const sizes = product.combo ? [] : product.sizes;
   const colors = product.combo ? [] : (product.colors ?? []);

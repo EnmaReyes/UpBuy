@@ -20,6 +20,7 @@ const cronRoutes = require("./Rutas/cron.js");
 const productsRoutes = require("./Rutas/products.js");
 const homeRoutes = require("./Rutas/home.js");
 const categoriesRoutes = require("./Rutas/categories.js");
+const catalogVersionRoutes = require("./Rutas/catalogVersion.js");
 const adminProductsRoutes = require("./Rutas/adminProducts.js");
 const adminCategoriesRoutes = require("./Rutas/adminCategories.js");
 const suppliersRoutes = require("./Rutas/suppliers/index.js");
@@ -308,6 +309,8 @@ app.use("/api/orders", ordersRoutes);
 app.use("/api/products", productsRoutes);
 app.use("/api/home", homeRoutes);
 app.use("/api/categories", categoriesRoutes);
+// Version publica del catalogo (auto-refresco de la tienda).
+app.use("/api/catalog", catalogVersionRoutes);
 app.use("/api/admin", adminMeRoutes);
 app.use("/api/admin/orders", adminOrdersRoutes);
 app.use("/api/admin/users", adminUsersRoutes);

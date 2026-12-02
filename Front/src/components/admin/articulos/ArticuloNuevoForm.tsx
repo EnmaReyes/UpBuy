@@ -340,7 +340,7 @@ export function ArticuloNuevoForm({
             aria-describedby="slug-ayuda"
           />
           <span id="slug-ayuda" className="text-xs font-normal text-coffee-deep">
-            Genera la página /producto/… ; minúsculas, números y guiones. Opcional.
+            Genera la página /producto/… ; minúsculas, números y guiones. Si la dejas vacía, se crea automáticamente desde el nombre y el SKU.
           </span>
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">

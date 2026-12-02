@@ -1,5 +1,8 @@
 const { sendError } = require("../Utils/respond.js");
 const home = require("../Services/catalog/home.service.js");
+const {
+  notifyCatalogChanged,
+} = require("../Services/catalog/catalogRevalidate.service.js");
 
 // GET /api/home  (publico)
 const getHome = async (req, res) => {
@@ -23,9 +26,9 @@ const homeSections = async (req, res) => {
 const replaceHomeSection = async (req, res) => {
   try {
     const { productIds } = req.body || {};
-    return res.json(
-      await home.replaceSection(req.params.section, productIds),
-    );
+    const section = await home.replaceSection(req.params.section, productIds);
+    notifyCatalogChanged();
+    return res.json(section);
   } catch (error) {
     return sendError(res, error, "No se pudo guardar la sección");
   }

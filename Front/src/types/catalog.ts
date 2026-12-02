@@ -119,6 +119,8 @@ export type ProductCardData = {
   /** Identificador interno; sin el no se puede agregar al carrito. */
   id?: string;
   slug: string | null;
+  /** SKU propio; respaldo del enlace si el producto no tiene slug publico. */
+  sku?: string | null;
   name: string;
   price: number;
   compareAtPrice: number | null;

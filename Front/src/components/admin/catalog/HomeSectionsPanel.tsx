@@ -15,6 +15,7 @@ import {
 import InlineAlert from "@/components/kokonutui/inline-alert";
 import { SafeImage } from "@/components/shared/SafeImage";
 import { apiGet, ApiError } from "@/services/api/client";
+import { notifyCatalogChanged } from "@/services/catalog/notify";
 import { saveAdminHomeSection } from "@/services/admin/catalog.actions";
 import type {
   AdminHomeSectionKey,
@@ -170,8 +171,9 @@ export function HomeSectionsPanel({
         slots[section].map((slot) => slot.productId),
       );
       setNotice(
-        `Se guardó «${SECTION_DEFS.find((def) => def.key === section)?.title}». La portada se actualiza en menos de un minuto.`,
+        `Se guardó «${SECTION_DEFS.find((def) => def.key === section)?.title}». La portada ya quedó actualizada.`,
       );
+      void notifyCatalogChanged();
       router.refresh();
     } catch (caught) {
       setError(errorMessage(caught, "No se pudo guardar la sección."));

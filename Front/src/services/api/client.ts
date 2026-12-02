@@ -71,6 +71,8 @@ type FetchOptions = {
   query?: Query;
   /** Revalidación ISR en segundos. `0` = sin caché. */
   revalidate?: number;
+  /** Etiquetas de caché para invalidar on-demand (revalidateTag/updateTag). */
+  tags?: string[];
   headers?: Record<string, string>;
 };
 
@@ -121,7 +123,7 @@ async function readError(response: Response): Promise<{
 /** Lectura pública (catálogo). No envía cookies. */
 export async function apiFetch<T>(
   path: string,
-  { query, revalidate = 60, headers }: FetchOptions = {},
+  { query, revalidate = 60, tags, headers }: FetchOptions = {},
 ): Promise<T> {
   const url = buildUrl(path, query);
 
@@ -129,7 +131,7 @@ export async function apiFetch<T>(
   try {
     response = await fetch(url, {
       headers: { Accept: "application/json", ...headers },
-      next: { revalidate },
+      next: { revalidate, ...(tags && tags.length > 0 ? { tags } : {}) },
     });
   } catch {
     throw new ApiError("No se pudo conectar con el servidor", {

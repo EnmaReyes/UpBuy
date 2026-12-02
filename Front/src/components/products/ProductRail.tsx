@@ -22,6 +22,8 @@ export function ProductRail({ products, label }: ProductRailProps) {
   const items: RailItem[] = products.map((product, index) => {
     const id = product.id ?? product.slug ?? `producto-${index}`;
     productsById.set(id, product);
+    // Mismo respaldo que la tarjeta: slug publico o, si falta, el SKU.
+    const detailKey = product.slug ?? product.sku;
 
     return {
       id,
@@ -32,7 +34,7 @@ export function ProductRail({ products, label }: ProductRailProps) {
       price: product.price,
       currency: "$",
       priceLabel: "COP",
-      href: product.slug ? `/producto/${product.slug}` : undefined,
+      href: detailKey ? `/producto/${detailKey}` : undefined,
     };
   });
 
