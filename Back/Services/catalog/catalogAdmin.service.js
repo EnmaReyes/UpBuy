@@ -274,6 +274,22 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
 
   const providerSkuInput = String(patch.providerSku || "").trim().slice(0, 100);
 
+  // Un mismo producto del proveedor no debe entrar dos veces: el par
+  // (proveedor, ID del proveedor) es la identidad externa. Se rechaza con 409
+  // en vez de generar un SKU con sufijo y duplicar el catalogo.
+  if (provider !== "manual" && providerSkuInput) {
+    const duplicated = await Product.findOne({
+      where: { provider, providerSku: providerSkuInput },
+      attributes: ["id", "sku"],
+    });
+    if (duplicated) {
+      throw new HttpError(
+        409,
+        `Ya existe un producto de ${provider} con ese ID (SKU ${duplicated.sku})`,
+      );
+    }
+  }
+
   // El SKU se deriva (proveedor + id, o secuencia UPBUY) cuando el admin no lo
   // escribe. Asi el panel no inventa identificadores distintos para el mismo
   // producto.

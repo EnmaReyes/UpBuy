@@ -415,6 +415,20 @@ test("el alta manual genera el SKU con proveedor + id", async (t) => {
     assert.equal(product.sku, `DROP-${providerId}`);
     assert.equal(product.providerSku, providerId);
     assert.equal(product.provider, "dropi");
+
+    // El mismo par proveedor + ID no se puede cargar dos veces.
+    await assert.rejects(
+      () =>
+        catalogAdmin.createProduct({
+          patch: {
+            name: "Copia del mismo producto",
+            price: 50000,
+            provider: "dropi",
+            providerSku: providerId,
+          },
+        }),
+      (error) => error.status === 409,
+    );
   } finally {
     await cleanupProduct(product.id);
   }

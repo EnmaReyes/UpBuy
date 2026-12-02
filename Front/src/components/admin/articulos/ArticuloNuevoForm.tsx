@@ -51,24 +51,19 @@ export function ArticuloNuevoForm({
     return value;
   };
 
-  const [sku, setSku] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [slug, setSlug] = useState("");
   const [price, setPrice] = useState("");
   const [cost, setCost] = useState("");
-  const [markup, setMarkup] = useState("30");
   const [compareAtPrice, setCompareAtPrice] = useState("");
-  const [currency, setCurrency] = useState("COP");
   const [stock, setStock] = useState("0");
   const [status, setStatus] = useState<"draft" | "active" | "archived">("draft");
   const [active, setActive] = useState(true);
   const [destacadas, setDestacadas] = useState(false);
   const [provider, setProvider] = useState("manual");
   const [customProvider, setCustomProvider] = useState("");
-  // Datos del producto original en el proveedor (hoy: carga manual de Dropi).
+  // ID con el que el proveedor identifica el producto (alimenta el SKU).
   const [providerSku, setProviderSku] = useState("");
-  const [sourceUrl, setSourceUrl] = useState("");
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [images, setImages] = useState<string[]>([]);
   const [imageUrl, setImageUrl] = useState("");
@@ -99,8 +94,8 @@ export function ArticuloNuevoForm({
     precioDescuento,
   );
 
-  // Vista previa del SKU: si el admin no lo escribe, el backend lo deriva del
-  // proveedor y su id (DROP-2165090) o de la secuencia UPBUY-###.
+  // Vista previa del SKU: el backend lo deriva del proveedor y su ID
+  // (DROP-2165090) o de la secuencia UPBUY-###. Es solo informativa.
   const selectedSupplier = suppliers.find((item) => item.id === provider);
   const effectiveProvider =
     provider === "otro"
@@ -112,33 +107,12 @@ export function ArticuloNuevoForm({
     .replace(/[^A-Za-z0-9._-]/g, "")
     .toUpperCase();
   const skuPreview = (() => {
-    const manual = sku.trim();
-    if (manual) return manual;
     const prefix = skuPrefixFor(effectiveProvider);
     if (providerSkuPreview && prefix !== "UPBUY") {
       return `${prefix}-${providerSkuPreview}`;
     }
     return "UPBUY-###";
   })();
-
-  // Precio sugerido = costo + markup. Es una ayuda para cargar productos de
-  // Dropi a mano; el precio final sigue siendo editable.
-  const suggestPrice = () => {
-    const base = cost === "" ? NaN : Number(cost);
-    const percent = markup === "" ? NaN : Number(markup);
-    if (
-      !Number.isFinite(base) ||
-      base < 0 ||
-      !Number.isFinite(percent) ||
-      percent < 0 ||
-      percent > 1000
-    ) {
-      setError("Escribe un costo válido y un markup entre 0 y 1000.");
-      return;
-    }
-    setError(null);
-    setPrice(String(Math.round(base * (1 + percent / 100))));
-  };
 
   const addImage = () => {
     const url = imageUrl.trim();
@@ -250,8 +224,8 @@ export function ArticuloNuevoForm({
 
   const submit = async () => {
     setError(null);
-    if (!sku.trim() || !name.trim() || price === "") {
-      setError("SKU, nombre y precio son obligatorios.");
+    if (!name.trim() || price === "") {
+      setError("El nombre y el precio son obligatorios.");
       return;
     }
     if (price.trim() === "" || !Number.isFinite(Number(price)) || Number(price) < 0) {
@@ -263,12 +237,6 @@ export function ArticuloNuevoForm({
       (!Number.isFinite(Number(compareAtPrice)) || Number(compareAtPrice) < 0)
     ) {
       setError("El precio de descuento debe ser un número válido no negativo.");
-      return;
-    }
-
-    const slugClean = slug.trim().toLowerCase();
-    if (slugClean && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slugClean)) {
-      setError("La URL pública legible solo admite minúsculas, números y guiones.");
       return;
     }
 
@@ -291,21 +259,17 @@ export function ArticuloNuevoForm({
     }
 
     const payload: AdminProductCreatePayload = {
-      sku: sku.trim() || undefined,
       name: name.trim(),
       description: description.trim() || null,
-      slug: slugClean || null,
       price: Number(price),
       cost: cost === "" ? undefined : Number(cost),
       compareAtPrice: compareAtPrice === "" ? null : Number(compareAtPrice),
-      currency,
       stock: stock === "" ? 0 : Number(stock),
       active,
       status,
       provider: providerFinal,
       supplierId,
       providerSku: providerSku.trim() || null,
-      sourceUrl: sourceUrl.trim() || null,
       sizes,
       colors,
       destacadas,
@@ -342,20 +306,15 @@ export function ArticuloNuevoForm({
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
-          ID interno único (SKU)
-          <input
-            className="h-10 rounded-lg border border-coffee/30 px-3"
-            value={sku}
-            onChange={(e) => setSku(e.target.value)}
-            placeholder={skuPreview}
-            aria-describedby="sku-ayuda"
-          />
-          <span id="sku-ayuda" className="text-xs font-normal text-coffee-deep">
-            Si lo dejas vacío se genera solo: <strong>{skuPreview}</strong>
-            {" "}(proveedor + ID, o secuencia UPBUY-###).
+        <div className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
+          SKU automático
+          <output className="flex h-10 items-center rounded-lg border border-coffee/30 bg-muted px-3 font-mono text-sm text-coffee-deep">
+            {skuPreview}
+          </output>
+          <span className="text-xs font-normal text-coffee-deep">
+            Se genera con el proveedor + su ID, o con la secuencia UPBUY-###.
           </span>
-        </label>
+        </div>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
           Nombre *
           <input
@@ -372,19 +331,6 @@ export function ArticuloNuevoForm({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
-          URL pública legible
-          <input
-            className="h-10 rounded-lg border border-coffee/30 px-3"
-            value={slug}
-            onChange={(e) => setSlug(e.target.value)}
-            placeholder="camisa-algodon-m"
-            aria-describedby="slug-ayuda"
-          />
-          <span id="slug-ayuda" className="text-xs font-normal text-coffee-deep">
-            Genera la página /producto/… ; minúsculas, números y guiones. Si la dejas vacía, se crea automáticamente desde el nombre y el SKU.
-          </span>
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
           Precio *
@@ -408,26 +354,6 @@ export function ArticuloNuevoForm({
           />
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
-          Markup % (para sugerir el precio)
-          <span className="flex gap-2">
-            <input
-              type="number"
-              min={0}
-              max={1000}
-              className="h-10 min-w-0 flex-1 rounded-lg border border-coffee/30 px-3 tabular-nums"
-              value={markup}
-              onChange={(e) => setMarkup(nonNegative(e.target.value))}
-            />
-            <button
-              type="button"
-              onClick={suggestPrice}
-              className="inline-flex h-10 items-center rounded-lg border border-coffee/30 px-3 text-xs font-semibold text-carbon transition-colors hover:bg-coffee/5 focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:outline-none"
-            >
-              Calcular precio
-            </button>
-          </span>
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
           Precio para Descuento
           <input
             type="number"
@@ -435,14 +361,6 @@ export function ArticuloNuevoForm({
             className="h-10 rounded-lg border border-coffee/30 px-3"
             value={compareAtPrice}
             onChange={(e) => setCompareAtPrice(nonNegative(e.target.value))}
-          />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
-          Moneda
-          <input
-            className="h-10 rounded-lg border border-coffee/30 px-3"
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value)}
           />
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
@@ -511,20 +429,6 @@ export function ArticuloNuevoForm({
               <span className="text-xs font-normal text-coffee-deep">
                 Código con el que el proveedor identifica el producto. Se usa para
                 generar el SKU (p. ej. DROP-2165090).
-              </span>
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
-              Enlace al producto original
-              <input
-                type="url"
-                inputMode="url"
-                className="h-10 rounded-lg border border-coffee/30 px-3"
-                value={sourceUrl}
-                onChange={(e) => setSourceUrl(e.target.value)}
-                placeholder="https://..."
-              />
-              <span className="text-xs font-normal text-coffee-deep">
-                Solo lo ve el panel; sirve para revisar costo y stock en Dropi.
               </span>
             </label>
           </>

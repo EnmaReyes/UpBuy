@@ -503,6 +503,8 @@ envía `sku`, se genera automáticamente: con proveedor asignado e `id` del
 proveedor (`providerSku`) usa `PREFIX-ID` (`dropi` + `2165090` →
 `DROP-2165090`); si falta cualquiera de los dos usa la secuencia
 `UPBUY-001`, `UPBUY-002`... Un `sku` escrito a mano se respeta si está libre.
+El par `(provider, providerSku)` identifica al producto externo y es único: si se
+repite, el alta responde 409 en vez de duplicar el catálogo.
 Si el alta no envía `slug`, el backend lo genera desde el nombre y el `sku`
 (con sufijo numérico si colisiona): todo producto nace con URL de detalle
 `/producto/<slug>`. Los productos antiguos que quedaron sin slug se corrigen con
