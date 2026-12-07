@@ -28,6 +28,9 @@ const {
 } = require("./variant.service.js");
 const HttpError = require("../../Utils/HttpError.js");
 const {
+  normalizePromotionVideos,
+} = require("../../Utils/promotionVideos.js");
+const {
   normalizeProductSlug,
   normalizeColors,
   normalizeSourceUrl,
@@ -493,13 +496,7 @@ const EDITABLE = {
   stock: (value) => Math.max(0, Math.trunc(Number(value) || 0)),
   sizes: (value) => (Array.isArray(value) ? value.map((s) => String(s).trim()).filter(Boolean) : []),
   colors: (value) => normalizeColors(value),
-  promotionVideos: (value) =>
-    Array.isArray(value)
-      ? value
-          .map((v) => String(v || "").trim())
-          .filter(Boolean)
-          .slice(0, 10)
-      : [],
+  promotionVideos: (value) => normalizePromotionVideos(value),
   providerSku: (value) => (value ? String(value).trim().slice(0, 100) : null),
   sourceUrl: (value) => normalizeSourceUrl(value),
 };

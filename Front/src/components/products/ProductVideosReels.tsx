@@ -1,39 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { Play, X } from "lucide-react";
 import { SafeImage } from "@/components/shared/SafeImage";
+import { cn } from "@/lib/utils";
+import { parseVideoUrl, type VideoDescriptor } from "@/lib/video";
 
-// Videos de promocion en formato reels. Los enlaces de Google Drive se
-// convierten al reproductor embebido (`file/d/<id>/preview`); la miniatura del
-// mismo archivo (`thumbnail?id=<id>`) se usa como portada y para conocer la
-// proporcion real del video. Asi el marco se ajusta a cada video en vez de
-// forzar 9:16 y dejar franjas negras en los que son 3:4 o 16:9.
+// Videos de promocion en formato reels. Google Drive y YouTube se embeben con
+// la URL construida por `parseVideoUrl`; la portada se usa como vista previa y,
+// en Drive, para conocer la proporcion real del video. YouTube ya trae su
+// proporcion: normal 16/9 y shorts 9/16.
 const DEFAULT_RATIO = 9 / 16;
-
-function getDriveFileId(url: string): string | null {
-  const byPath = url.match(/drive\.google\.com\/file\/d\/([^/?#]+)/);
-  if (byPath) return byPath[1];
-
-  const byQuery = url.match(/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([^&#]+)/);
-  return byQuery ? byQuery[1] : null;
-}
-
-function toPlayableUrl(url: string): string {
-  const id = getDriveFileId(url);
-  return id ? `https://drive.google.com/file/d/${id}/preview` : url;
-}
-
-function toPosterUrl(url: string): string | null {
-  const id = getDriveFileId(url);
-  return id
-    ? `https://drive.google.com/thumbnail?id=${id}&sz=w1600`
-    : null;
-}
 
 function clampRatio(ratio: number): number {
   // Limites sanos para videos extremos; el contenido real suele estar entre
-  // 9:16 y 16:9.
+  // 9/16 y 16/9.
   return Math.min(Math.max(ratio, 9 / 16), 16 / 9);
 }
 
@@ -42,11 +23,16 @@ export function ProductVideosReels({ urls }: { urls: string[] }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const closeViewer = useCallback(() => setActiveIndex(null), []);
 
-  if (!urls || urls.length === 0) return null;
+  // Solo se pintan enlaces reconocidos. Una URL arbitraria no se embebe.
+  const videos = (urls ?? [])
+    .map((url) => parseVideoUrl(url))
+    .filter((video): video is VideoDescriptor => video !== null);
 
-  const activeUrl = activeIndex !== null ? urls[activeIndex] : null;
-  const activeRatio = activeUrl
-    ? clampRatio(ratios[activeUrl] ?? DEFAULT_RATIO)
+  if (videos.length === 0) return null;
+
+  const activeVideo = activeIndex !== null ? videos[activeIndex] : null;
+  const activeRatio = activeVideo
+    ? clampRatio(activeVideo.ratio ?? ratios[activeVideo.embedUrl] ?? DEFAULT_RATIO)
     : DEFAULT_RATIO;
 
   return (
@@ -72,15 +58,17 @@ export function ProductVideosReels({ urls }: { urls: string[] }) {
       </div>
 
       <div className="mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {urls.map((url, index) => (
+        {videos.map((video, index) => (
           <VideoReel
-            key={`${url}-${index}`}
-            url={url}
+            key={`${video.embedUrl}-${index}`}
+            video={video}
             index={index}
-            ratio={clampRatio(ratios[url] ?? DEFAULT_RATIO)}
+            ratio={clampRatio(video.ratio ?? ratios[video.embedUrl] ?? DEFAULT_RATIO)}
             onRatio={(ratio) =>
               setRatios((prev) =>
-                prev[url] === ratio ? prev : { ...prev, [url]: ratio },
+                prev[video.embedUrl] === ratio
+                  ? prev
+                  : { ...prev, [video.embedUrl]: ratio },
               )
             }
             onOpen={() => setActiveIndex(index)}
@@ -88,11 +76,11 @@ export function ProductVideosReels({ urls }: { urls: string[] }) {
         ))}
       </div>
 
-      {activeIndex !== null && activeUrl ? (
+      {activeVideo && activeIndex !== null ? (
         <VideoViewer
-          url={activeUrl}
+          video={activeVideo}
           index={activeIndex}
-          total={urls.length}
+          total={videos.length}
           ratio={activeRatio}
           onClose={closeViewer}
         />
@@ -102,38 +90,70 @@ export function ProductVideosReels({ urls }: { urls: string[] }) {
 }
 
 function VideoReel({
-  url,
+  video,
   index,
   ratio,
   onRatio,
   onOpen,
 }: {
-  url: string;
+  video: VideoDescriptor;
   index: number;
   ratio: number;
   onRatio: (ratio: number) => void;
   onOpen: () => void;
 }) {
-  const poster = toPosterUrl(url);
   const label = `video de promoción ${index + 1}`;
+  const landscape = ratio > 1;
+  const hqPoster = video.posterUrl?.replace("maxresdefault", "hqdefault") ?? null;
+
+  // Solo se mide la proporcion cuando el proveedor no la conoce (Drive); en
+  // YouTube la miniatura puede traer barras y falsearia el marco.
+  const handleRatio = (event: SyntheticEvent<HTMLImageElement>) => {
+    if (video.ratio !== null) return;
+    const img = event.currentTarget;
+    if (!img.naturalWidth || !img.naturalHeight) return;
+    onRatio(img.naturalWidth / img.naturalHeight);
+  };
+
+  const posterClass = "absolute inset-0 h-full w-full object-cover";
 
   return (
     <div
-      className="relative h-[22rem] shrink-0 snap-start overflow-hidden rounded-2xl border border-border bg-muted shadow-sm sm:h-[26rem] lg:h-[30rem]"
-      style={{ aspectRatio: String(ratio) }}
+      className={cn(
+        "relative shrink-0 snap-start overflow-hidden rounded-2xl border border-border bg-muted shadow-sm",
+        landscape
+          ? "aspect-video w-[min(85vw,28rem)]"
+          : "h-[22rem] sm:h-[26rem] lg:h-[30rem]",
+      )}
+      style={landscape ? undefined : { aspectRatio: String(ratio) }}
     >
-      {poster ? (
-        <SafeImage
-          src={poster}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover"
-          fallback={<ReelPosterFallback />}
-          onLoad={(event) => {
-            const img = event.currentTarget;
-            if (!img.naturalWidth || !img.naturalHeight) return;
-            onRatio(img.naturalWidth / img.naturalHeight);
-          }}
-        />
+      {video.posterUrl ? (
+        video.provider === "youtube" && hqPoster ? (
+          // YouTube no siempre tiene `maxresdefault`; se cae a `hqdefault`.
+          <SafeImage
+            src={video.posterUrl}
+            alt=""
+            className={posterClass}
+            onLoad={handleRatio}
+            fallback={
+              <SafeImage
+                src={hqPoster}
+                alt=""
+                className={posterClass}
+                onLoad={handleRatio}
+                fallback={<ReelPosterFallback />}
+              />
+            }
+          />
+        ) : (
+          <SafeImage
+            src={video.posterUrl}
+            alt=""
+            className={posterClass}
+            onLoad={handleRatio}
+            fallback={<ReelPosterFallback />}
+          />
+        )
       ) : (
         <ReelPosterFallback />
       )}
@@ -144,7 +164,8 @@ function VideoReel({
       />
 
       <span className="absolute top-3 left-3 rounded-full bg-cream/90 px-2.5 py-1 text-[10px] font-semibold tracking-[0.14em] text-carbon uppercase backdrop-blur">
-        Reel {String(index + 1).padStart(2, "0")}
+        {video.provider === "youtube" ? "Video" : "Reel"}{" "}
+        {String(index + 1).padStart(2, "0")}
       </span>
 
       <button
@@ -169,13 +190,13 @@ function VideoReel({
 }
 
 function VideoViewer({
-  url,
+  video,
   index,
   total,
   ratio,
   onClose,
 }: {
-  url: string;
+  video: VideoDescriptor;
   index: number;
   total: number;
   ratio: number;
@@ -230,9 +251,9 @@ function VideoViewer({
       >
         <div className="h-full w-full overflow-hidden rounded-2xl border border-cream/15 bg-carbon shadow-2xl">
           <iframe
-            src={toPlayableUrl(url)}
+            src={video.embedUrl}
             title={title}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
             loading="lazy"
             className="h-full w-full border-0"
           />

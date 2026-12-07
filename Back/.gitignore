@@ -11,5 +11,8 @@
 node_modules
 coverage
 *.log
+
+# Respaldos de datos generados por los scripts (no se versionan).
+scripts/backups/
 .DS_Store
 .vercel

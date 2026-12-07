@@ -32,6 +32,7 @@ import {
   calcularDescuentoPorcentaje,
   preciosParaDescuento,
 } from "@/lib/discount";
+import { isSupportedVideoUrl, parseVideoUrl } from "@/lib/video";
 import { ApiError } from "@/services/api/client";
 import {
   createAdminCategory,
@@ -116,6 +117,7 @@ export function ProductDrawer({
     product.promotionVideos ?? [],
   );
   const [newVideo, setNewVideo] = useState("");
+  const [videoError, setVideoError] = useState<string | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
 
   // La accion del editor (guardar, visibilidad, restaurar imagenes) pasa por el
@@ -790,51 +792,100 @@ export function ProductDrawer({
                     Material de promoción (videos)
                   </h3>
                   <ul className="flex flex-col gap-2">
-                    {promotionVideos.map((url, index) => (
-                      <li key={`${url}-${index}`} className="flex items-center gap-2 rounded-lg border border-border bg-background p-2">
-                        <span className="min-w-0 flex-1 truncate text-xs text-coffee-deep">{url}</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPromotionVideos((current) =>
-                              current.filter((_, i) => i !== index),
-                            )
-                          }
-                          disabled={!canWrite || locked}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-md text-terracotta-deep hover:bg-terracotta/10 disabled:opacity-30"
-                          aria-label={`Quitar video ${index + 1}`}
+                    {promotionVideos.map((url, index) => {
+                      const video = parseVideoUrl(url);
+                      return (
+                        <li
+                          key={`${url}-${index}`}
+                          className="flex items-center gap-2 rounded-lg border border-border bg-background p-2"
                         >
-                          <Trash2 aria-hidden="true" className="h-4 w-4" />
-                        </button>
-                      </li>
-                    ))}
+                          <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md bg-muted">
+                            {video?.posterUrl ? (
+                              <SafeImage
+                                src={video.posterUrl}
+                                alt=""
+                                className="h-full w-full object-cover"
+                              />
+                            ) : null}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-xs text-coffee-deep">
+                              {url}
+                            </span>
+                            <span className="text-[10px] font-semibold text-terracotta-deep uppercase">
+                              {video
+                                ? video.provider === "youtube"
+                                  ? "YouTube"
+                                  : "Drive"
+                                : "No soportado"}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPromotionVideos((current) =>
+                                current.filter((_, i) => i !== index),
+                              )
+                            }
+                            disabled={!canWrite || locked}
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-md text-terracotta-deep hover:bg-terracotta/10 disabled:opacity-30"
+                            aria-label={`Quitar video ${index + 1}`}
+                          >
+                            <Trash2 aria-hidden="true" className="h-4 w-4" />
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                   <div className="flex gap-2">
                     <input
                       value={newVideo}
-                      onChange={(e) => setNewVideo(e.target.value)}
-                      placeholder="https://drive.google.com/..."
-                      disabled={!canWrite || locked || promotionVideos.length >= 3}
+                      onChange={(e) => {
+                        setNewVideo(e.target.value);
+                        if (videoError) setVideoError(null);
+                      }}
+                      placeholder="https://drive.google.com/... o https://youtube.com/..."
+                      disabled={!canWrite || locked || promotionVideos.length >= 5}
                       className={`${fieldClass} min-w-0`}
                     />
                     <button
                       type="button"
                       onClick={() => {
                         const url = newVideo.trim();
-                        if (!url || !/^https:\/\//i.test(url)) return;
-                        if (promotionVideos.includes(url)) return;
-                        if (promotionVideos.length >= 3) return;
+                        if (!url) return;
+                        if (!isSupportedVideoUrl(url)) {
+                          setVideoError(
+                            "Solo se aceptan enlaces https de Google Drive o YouTube.",
+                          );
+                          return;
+                        }
+                        if (promotionVideos.includes(url)) {
+                          setVideoError("Ese video ya está en la lista.");
+                          return;
+                        }
+                        if (promotionVideos.length >= 5) {
+                          setVideoError("Máximo 5 videos por producto.");
+                          return;
+                        }
+                        setVideoError(null);
                         setPromotionVideos((current) => [...current, url]);
                         setNewVideo("");
                       }}
-                      disabled={!canWrite || locked || promotionVideos.length >= 3 || !newVideo.trim()}
+                      disabled={!canWrite || locked || promotionVideos.length >= 5 || !newVideo.trim()}
                       className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-sm font-semibold text-carbon transition-colors hover:border-carbon focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
                     >
                       <Plus aria-hidden="true" className="h-4 w-4" />
                       Añadir
                     </button>
                   </div>
-                  <p className="text-[11px] text-coffee-deep">Máximo 3 videos. La previsualización se valida al guardar.</p>
+                  {videoError ? (
+                    <p role="alert" className="text-xs text-terracotta-deep">
+                      {videoError}
+                    </p>
+                  ) : null}
+                  <p className="text-[11px] text-coffee-deep">
+                    Máximo 5 videos. Acepta enlaces https de Google Drive y YouTube.
+                  </p>
                 </section>
 
                 <section className="flex flex-col gap-2" aria-labelledby="edit-visibility">

@@ -3,6 +3,7 @@
 import { useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { SafeImage } from "@/components/shared/SafeImage";
+import CardStack, { type DeckCard } from "@/components/kokonutui/card-stack";
 
 const GRADIENTS = [
   "linear-gradient(150deg,#EDE0CE 0%,#F5E9D7 48%,#D9C9B3 100%)",
@@ -85,6 +86,29 @@ export function ProductGallery({
     );
   }
 
+  // Movil/tablet: cada imagen se presenta como una tarjeta del Throw Deck.
+  // Sin texto encima: solo la foto, con nombre accesible para lectores.
+  const deckCards: DeckCard[] = realImages.map((url, index) => ({
+    id: `vista-${index + 1}`,
+    title: "",
+    subtitle: "",
+    description: "",
+    specs: [],
+    ariaLabel: `${productName}, vista ${index + 1} de ${realImages.length}`,
+    art: (
+      <SafeImage
+        src={url}
+        alt=""
+        eager={index === 0}
+        className="absolute inset-0 h-full w-full object-contain"
+        fallback={
+          <span className="absolute inset-0 bg-[linear-gradient(150deg,#EDE0CE_0%,#F5E9D7_48%,#D9C9B3_100%)]" />
+        }
+      />
+    ),
+  }));
+  const useDeck = realImages.length > 1;
+
   const safeActive = Math.min(active, realImages.length - 1);
   const vertical = orientation === "vertical";
   const activeUrl = realImages[safeActive];
@@ -123,13 +147,22 @@ export function ProductGallery({
   ));
 
   return (
-    <div
-      className={
-        vertical
-          ? "mx-auto flex w-full max-w-md flex-col gap-3 lg:max-w-none lg:flex-row lg:gap-4"
-          : "mx-auto flex w-full max-w-md flex-col gap-3"
-      }
-    >
+    <div>
+      {/* En movil y tablet el cambio de imagen es un mazo que se arrastra. */}
+      {useDeck ? (
+        <div className="lg:hidden">
+          <CardStack accent="#D35400" cards={deckCards} showDetails={false} />
+        </div>
+      ) : null}
+
+      <div
+        className={cn(
+          vertical
+            ? "mx-auto flex w-full max-w-md flex-col gap-3 lg:max-w-none lg:flex-row lg:gap-4"
+            : "mx-auto flex w-full max-w-md flex-col gap-3",
+          useDeck && "hidden lg:flex",
+        )}
+      >
       {/*
         El marco toma la proporcion real de la foto y se limita al alto de la
         ventana (`maxWidth` calculado con `vh`). Asi la imagen no se recorta,
@@ -177,6 +210,7 @@ export function ProductGallery({
           <div className="grid grid-cols-4 gap-3">{thumbnails}</div>
         )
       ) : null}
+      </div>
     </div>
   );
 }

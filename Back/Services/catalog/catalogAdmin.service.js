@@ -23,6 +23,7 @@ const { rebuildProductImages } = require("./catalogSync.service.js");
 const catalogQuery = require("./catalogQuery.service.js");
 const HttpError = require("../../Utils/HttpError.js");
 const { createLogger } = require("../../Utils/logger.js");
+const { normalizePromotionVideos } = require("../../Utils/promotionVideos.js");
 const {
   normalizeProductSlug,
   normalizeColors,
@@ -340,12 +341,7 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
   const sourceUrl = normalizeSourceUrl(patch.sourceUrl);
   const sizes = normalizeSizes(patch.sizes);
   const colors = normalizeColors(patch.colors);
-  const promotionVideos = Array.isArray(patch.promotionVideos)
-    ? patch.promotionVideos
-        .map((v) => String(v || "").trim())
-        .filter(Boolean)
-        .slice(0, 10)
-    : [];
+  const promotionVideos = normalizePromotionVideos(patch.promotionVideos);
   const currency = normalizeCurrency(patch.currency);
   const categoryIds = Array.isArray(patch.categoryIds) ? patch.categoryIds : [];
 
@@ -382,6 +378,7 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
             ? String(patch.description).trim()
             : null,
           images,
+          promotionVideos,
           cost,
           markup,
           price,

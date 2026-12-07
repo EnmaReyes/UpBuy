@@ -11,6 +11,7 @@ import {
   calcularDescuentoPorcentaje,
   preciosParaDescuento,
 } from "@/lib/discount";
+import { isSupportedVideoUrl, parseVideoUrl } from "@/lib/video";
 import type {
   AdminCategory,
   AdminCatalogSupplierOption,
@@ -74,12 +75,6 @@ export function ArticuloNuevoForm({
   const [colors, setColors] = useState<string[]>([]);
   const [colorInput, setColorInput] = useState("");
 
-  const toPlayableUrl = (url: string) => {
-    const match = url.match(/drive\.google\.com\/file\/d\/([^/]+)/);
-    return match
-      ? `https://drive.google.com/uc?export=download&id=${match[1]}`
-      : url;
-  };
   const [error, setError] = useState<string | null>(null);
 
   const numericPrice = price === "" ? null : Number(price);
@@ -140,15 +135,16 @@ export function ArticuloNuevoForm({
   const addVideo = () => {
     const url = videoUrl.trim();
     if (!url) return;
-    if (promotionVideos.length >= 3) {
-      setError("El maximo es 3 videos por producto.");
+    if (promotionVideos.length >= 5) {
+      setError("El maximo es 5 videos por producto.");
       return;
     }
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== "https:") throw new Error();
-    } catch {
-      setError("Cada video necesita una URL valida (https).");
+    if (!isSupportedVideoUrl(url)) {
+      setError("Cada video necesita un enlace https de Google Drive o YouTube.");
+      return;
+    }
+    if (promotionVideos.includes(url)) {
+      setError("Ese video ya esta en la lista.");
       return;
     }
     setError(null);
@@ -634,7 +630,7 @@ export function ArticuloNuevoForm({
             className="h-10 flex-1 rounded-lg border border-coffee/30 px-3"
             value={videoUrl}
             onChange={(e) => setVideoUrl(e.target.value)}
-            placeholder="https://drive.google.com/..."
+            placeholder="https://drive.google.com/... o https://youtube.com/..."
           />
           <button
             type="button"
@@ -644,30 +640,50 @@ export function ArticuloNuevoForm({
             <Plus className="h-4 w-4" /> Agregar
           </button>
         </div>
+        <p className="text-xs text-coffee-deep">
+          Acepta enlaces https de Google Drive y YouTube. Máximo 5 videos.
+        </p>
         <ul className="flex flex-col gap-2">
-          {promotionVideos.map((u, i) => (
-            <li key={`${u}-${i}`} className="flex flex-col gap-2 rounded-lg border border-coffee/20 p-3">
-              <div className="flex items-center gap-3">
-                <span className="min-w-0 flex-1 truncate text-xs text-coffee-deep">{u}</span>
-                <button
-                  type="button"
-                  onClick={() => removeVideo(i)}
-                  aria-label={`Eliminar video ${i + 1}`}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-md text-coffee-deep transition-colors hover:bg-terracotta/10 hover:text-terracotta focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:outline-none"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-              <div className="aspect-video w-full overflow-hidden rounded-md border border-coffee/15">
-                <iframe
-                  src={toPlayableUrl(u)}
-                  title={`Vista previa del video ${i + 1}`}
-                  className="h-full w-full"
-                  allow="autoplay"
-                />
-              </div>
-            </li>
-          ))}
+          {promotionVideos.map((u, i) => {
+            const video = parseVideoUrl(u);
+            return (
+              <li
+                key={`${u}-${i}`}
+                className="flex flex-col gap-2 rounded-lg border border-coffee/20 p-3"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1 truncate text-xs text-coffee-deep">{u}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeVideo(i)}
+                    aria-label={`Eliminar video ${i + 1}`}
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-md text-coffee-deep transition-colors hover:bg-terracotta/10 hover:text-terracotta focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:outline-none"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+                {video ? (
+                  <div
+                    className={`overflow-hidden rounded-md border border-coffee/15 ${
+                      video.ratio === 9 / 16 ? "aspect-[9/16] w-40" : "aspect-video w-full"
+                    }`}
+                  >
+                    <iframe
+                      src={video.embedUrl}
+                      title={`Vista previa del video ${i + 1}`}
+                      loading="lazy"
+                      className="h-full w-full"
+                      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                    />
+                  </div>
+                ) : (
+                  <p className="text-xs text-terracotta-deep">
+                    Enlace de video no soportado.
+                  </p>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </div>
 
