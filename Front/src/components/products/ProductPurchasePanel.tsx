@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, ShoppingBag } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getColorSwatch } from "@/lib/color-swatches";
 import {
   cartKey,
   maxQuantityForStock,
@@ -35,31 +36,9 @@ type PurchaseProduct = {
   combo: boolean;
 };
 
-// Paleta de referencia para los swatches. Un color que no esté aquí se
-// dibuja con un círculo neutro: nunca se inventa un hex.
-const COLOR_SWATCHES: Record<string, string> = {
-  NEGRO: "#0B0B0B",
-  BLANCO: "#FFFFFF",
-  CREMA: "#F5E9D7",
-  BEIGE: "#D9C9B3",
-  GRIS: "#7F8C8D",
-  ROJO: "#C0392B",
-  VINOTINTO: "#6B1E2E",
-  BURDEOS: "#6B1E2E",
-  ROSA: "#E91E63",
-  ROSADO: "#E91E63",
-  NARANJA: "#D35400",
-  TERRACOTA: "#D35400",
-  AMARILLO: "#F1C40F",
-  VERDE: "#1E7A46",
-  AZUL: "#2C3E50",
-  "AZUL MARINO": "#1B2A49",
-  MARINO: "#1B2A49",
-  MORADO: "#6C3483",
-  CAFE: "#6E4B3A",
-  MARRON: "#6E4B3A",
-};
-
+// Paleta de referencia para los swatches: vive en `@/lib/color-swatches`.
+// Un color que no esté en la paleta se dibuja con el neutro de marca; nunca se
+// inventa un hex.
 const normalize = (value: string | null | undefined) =>
   String(value ?? "")
     .normalize("NFD")
@@ -67,8 +46,6 @@ const normalize = (value: string | null | undefined) =>
     .replace(/\s+/g, " ")
     .trim()
     .toUpperCase();
-
-const swatchColor = (value: string) => COLOR_SWATCHES[normalize(value)] ?? null;
 
 const sameValue = (a: string | null | undefined, b: string | null | undefined) =>
   normalize(a) === normalize(b) && normalize(a) !== "";
@@ -228,7 +205,7 @@ export function ProductPurchasePanel({ product }: { product: PurchaseProduct }) 
           <div className="mt-3 flex flex-wrap gap-2">
             {colors.map((option) => {
               const selected = sameValue(color, option);
-              const hex = swatchColor(option);
+              const swatch = getColorSwatch(option);
               return (
                 <button
                   key={option}
@@ -247,10 +224,14 @@ export function ProductPurchasePanel({ product }: { product: PurchaseProduct }) 
                     aria-hidden="true"
                     className="h-5 w-5 shrink-0 rounded-full border border-black/15"
                     style={{
-                      backgroundColor: hex ?? "transparent",
-                      backgroundImage: hex
-                        ? undefined
-                        : "linear-gradient(135deg, #EDE0CE 0%, #D9C9B3 100%)",
+                      backgroundColor:
+                        swatch?.type === "solid" ? swatch.color : undefined,
+                      backgroundImage:
+                        swatch?.type === "gradient"
+                          ? swatch.color
+                          : swatch
+                            ? undefined
+                            : "linear-gradient(135deg, #EDE0CE 0%, #D9C9B3 100%)",
                     }}
                   />
                   {option}

@@ -55,6 +55,8 @@ type FormState = {
   compareAtPrice: string;
   featured: boolean;
   categoryIds: string[];
+  sizes: string[];
+  colors: string[];
 };
 
 const fieldClass =
@@ -76,6 +78,8 @@ function initialForm(product: AdminProduct): FormState {
         : String(product.compareAtPrice),
     featured: Boolean(product.destacadas),
     categoryIds: product.categories.map((category) => category.id),
+    sizes: product.sizes ?? [],
+    colors: product.colors ?? [],
   };
 }
 
@@ -119,6 +123,9 @@ export function ProductDrawer({
   const [newVideo, setNewVideo] = useState("");
   const [videoError, setVideoError] = useState<string | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
+  const [sizeInput, setSizeInput] = useState("");
+  const [colorInput, setColorInput] = useState("");
+  const [variableError, setVariableError] = useState<string | null>(null);
 
   // La accion del editor (guardar, visibilidad, restaurar imagenes) pasa por el
   // hook canonico: detecta el step-up, guarda la accion pendiente y la repite
@@ -235,6 +242,62 @@ export function ProductDrawer({
     });
   };
 
+  const moveVideo = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= promotionVideos.length) return;
+    setPromotionVideos((current) => {
+      const next = [...current];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  };
+
+  // Dedupe sin tildes ni mayusculas: evita "M" y "m", o "Azul" y "azul".
+  const dedupeKey = (value: string) =>
+    value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase();
+
+  const addVariable = (kind: "sizes" | "colors", raw: string) => {
+    const value = raw.trim();
+    if (!value) return false;
+    const singular = kind === "sizes" ? "talla" : "color";
+    const plural = kind === "sizes" ? "tallas" : "colores";
+    if (value.length > 40) {
+      setVariableError(`Cada ${singular} admite hasta 40 caracteres.`);
+      return false;
+    }
+    if (form[kind].some((item) => dedupeKey(item) === dedupeKey(value))) {
+      setVariableError(
+        `${kind === "sizes" ? "Esa talla" : "Ese color"} ya está en la lista.`,
+      );
+      return false;
+    }
+    if (form[kind].length >= 50) {
+      setVariableError(`El máximo es 50 ${plural}.`);
+      return false;
+    }
+    setVariableError(null);
+    setForm((current) => ({ ...current, [kind]: [...current[kind], value] }));
+    return true;
+  };
+
+  const submitSize = () => {
+    if (addVariable("sizes", sizeInput)) setSizeInput("");
+  };
+
+  const submitColor = () => {
+    if (addVariable("colors", colorInput)) setColorInput("");
+  };
+
+  const removeVariable = (kind: "sizes" | "colors", index: number) =>
+    setForm((current) => ({
+      ...current,
+      [kind]: current[kind].filter((_, i) => i !== index),
+    }));
+
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canWrite) return;
@@ -268,6 +331,8 @@ export function ProductDrawer({
           compareAtPrice === null ? null : Math.round(compareAtPrice),
         destacadas: form.featured,
         categoryIds: form.categoryIds,
+        sizes: form.sizes,
+        colors: form.colors,
         promotionVideos,
       });
 
@@ -658,6 +723,143 @@ export function ProductDrawer({
                   ) : null}
                 </section>
 
+                <section className="flex flex-col gap-3" aria-labelledby="edit-variables">
+                  <h3
+                    id="edit-variables"
+                    className="font-heading text-sm font-semibold text-carbon"
+                  >
+                    Tallas y colores
+                  </h3>
+
+                  <div className="flex flex-col gap-2">
+                    <span className={labelClass}>Tallas</span>
+                    <div className="flex gap-2">
+                      <input
+                        value={sizeInput}
+                        onChange={(event) => {
+                          setSizeInput(event.target.value);
+                          if (variableError) setVariableError(null);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            submitSize();
+                          }
+                        }}
+                        placeholder="S, M, L, XL, 36, 38…"
+                        maxLength={40}
+                        disabled={!canWrite || locked || form.sizes.length >= 50}
+                        aria-label="Nueva talla"
+                        className={`${fieldClass} min-w-0`}
+                      />
+                      <button
+                        type="button"
+                        onClick={submitSize}
+                        disabled={
+                          !canWrite ||
+                          locked ||
+                          form.sizes.length >= 50 ||
+                          !sizeInput.trim()
+                        }
+                        className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-sm font-semibold text-carbon transition-colors hover:border-carbon focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+                      >
+                        <Plus aria-hidden="true" className="h-4 w-4" />
+                        Añadir
+                      </button>
+                    </div>
+                    {form.sizes.length > 0 ? (
+                      <ul className="flex flex-wrap gap-2">
+                        {form.sizes.map((value, index) => (
+                          <li
+                            key={`${value}-${index}`}
+                            className="inline-flex items-center gap-1 rounded-full border border-border bg-background py-1 pr-1 pl-3 text-xs text-carbon"
+                          >
+                            {value}
+                            <button
+                              type="button"
+                              onClick={() => removeVariable("sizes", index)}
+                              disabled={!canWrite || locked}
+                              aria-label={`Quitar talla ${value}`}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-coffee-deep transition-colors hover:bg-terracotta/10 hover:text-terracotta focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-30"
+                            >
+                              <X aria-hidden="true" className="h-3.5 w-3.5" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <span className={labelClass}>Colores</span>
+                    <div className="flex gap-2">
+                      <input
+                        value={colorInput}
+                        onChange={(event) => {
+                          setColorInput(event.target.value);
+                          if (variableError) setVariableError(null);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            submitColor();
+                          }
+                        }}
+                        placeholder="Negro, blanco, verde oliva…"
+                        maxLength={40}
+                        disabled={!canWrite || locked || form.colors.length >= 50}
+                        aria-label="Nuevo color"
+                        className={`${fieldClass} min-w-0`}
+                      />
+                      <button
+                        type="button"
+                        onClick={submitColor}
+                        disabled={
+                          !canWrite ||
+                          locked ||
+                          form.colors.length >= 50 ||
+                          !colorInput.trim()
+                        }
+                        className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-sm font-semibold text-carbon transition-colors hover:border-carbon focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+                      >
+                        <Plus aria-hidden="true" className="h-4 w-4" />
+                        Añadir
+                      </button>
+                    </div>
+                    {form.colors.length > 0 ? (
+                      <ul className="flex flex-wrap gap-2">
+                        {form.colors.map((value, index) => (
+                          <li
+                            key={`${value}-${index}`}
+                            className="inline-flex items-center gap-1 rounded-full border border-border bg-background py-1 pr-1 pl-3 text-xs text-carbon"
+                          >
+                            {value}
+                            <button
+                              type="button"
+                              onClick={() => removeVariable("colors", index)}
+                              disabled={!canWrite || locked}
+                              aria-label={`Quitar color ${value}`}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-coffee-deep transition-colors hover:bg-terracotta/10 hover:text-terracotta focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-30"
+                            >
+                              <X aria-hidden="true" className="h-3.5 w-3.5" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+
+                  {variableError ? (
+                    <p role="alert" className="text-xs text-terracotta-deep">
+                      {variableError}
+                    </p>
+                  ) : null}
+                  <p className="text-[11px] text-coffee-deep">
+                    Si defines tallas o colores, el cliente deberá elegir antes de
+                    comprar.
+                  </p>
+                </section>
+
                 <section className="flex flex-col gap-2" aria-labelledby="edit-images">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3
@@ -820,19 +1022,43 @@ export function ProductDrawer({
                                 : "No soportado"}
                             </span>
                           </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPromotionVideos((current) =>
-                                current.filter((_, i) => i !== index),
-                              )
-                            }
-                            disabled={!canWrite || locked}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-md text-terracotta-deep hover:bg-terracotta/10 disabled:opacity-30"
-                            aria-label={`Quitar video ${index + 1}`}
-                          >
-                            <Trash2 aria-hidden="true" className="h-4 w-4" />
-                          </button>
+                          <div className="flex shrink-0 items-center">
+                            <button
+                              type="button"
+                              onClick={() => moveVideo(index, -1)}
+                              disabled={!canWrite || locked || index === 0}
+                              aria-label={`Subir video ${index + 1}`}
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-coffee-deep hover:bg-muted disabled:opacity-30"
+                            >
+                              <ArrowUp aria-hidden="true" className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moveVideo(index, 1)}
+                              disabled={
+                                !canWrite ||
+                                locked ||
+                                index === promotionVideos.length - 1
+                              }
+                              aria-label={`Bajar video ${index + 1}`}
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-coffee-deep hover:bg-muted disabled:opacity-30"
+                            >
+                              <ArrowDown aria-hidden="true" className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPromotionVideos((current) =>
+                                  current.filter((_, i) => i !== index),
+                                )
+                              }
+                              disabled={!canWrite || locked}
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-terracotta-deep hover:bg-terracotta/10 disabled:opacity-30"
+                              aria-label={`Quitar video ${index + 1}`}
+                            >
+                              <Trash2 aria-hidden="true" className="h-4 w-4" />
+                            </button>
+                          </div>
                         </li>
                       );
                     })}
@@ -884,7 +1110,8 @@ export function ProductDrawer({
                     </p>
                   ) : null}
                   <p className="text-[11px] text-coffee-deep">
-                    Máximo 5 videos. Acepta enlaces https de Google Drive y YouTube.
+                    Máximo 5 videos. Acepta enlaces https de Google Drive y
+                    YouTube. El orden define cómo se muestran.
                   </p>
                 </section>
 
