@@ -59,6 +59,11 @@ export interface CardStackProps {
    * deck como galeria: la tarjeta queda solo con la imagen.
    */
   showDetails?: boolean;
+  /**
+   * Se invoca al tocar (sin arrastrar) la tarjeta superior. Se usa para abrir
+   * el visor a pantalla completa en el detalle de producto.
+   */
+  onCardTap?: (index: number, rect: DOMRect) => void;
   onAction?: (card: DeckCard) => void;
   /** Called with the new top card after the deck cycles. */
   onChange?: (card: DeckCard) => void;
@@ -250,6 +255,7 @@ export default function CardStack({
   accent = "#f97316",
   actionLabel = "Add to cart",
   showDetails = true,
+  onCardTap,
   onAction,
   onChange,
   className,
@@ -274,6 +280,8 @@ export default function CardStack({
   const closeRef = useRef<HTMLButtonElement>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onCardTapRef = useRef(onCardTap);
+  onCardTapRef.current = onCardTap;
   reduced.current = reduceMotion === true;
 
   const write = useCallback((index: number, depth: number) => {
@@ -693,14 +701,22 @@ export default function CardStack({
                 data-state="rest"
                 inert={!isTop}
                 key={card.id}
-                onClick={() => {
+                onClick={(event) => {
                   if (suppressClick.current) {
                     suppressClick.current = false;
                     return;
                   }
-                  if (showDetails && orderRef.current[0] === index) {
-                    setOpenId(card.id);
+                  if (orderRef.current[0] !== index) {
+                    return;
                   }
+                  if (showDetails) {
+                    setOpenId(card.id);
+                    return;
+                  }
+                  onCardTapRef.current?.(
+                    index,
+                    event.currentTarget.getBoundingClientRect(),
+                  );
                 }}
                 onKeyDown={handleKeyDown}
                 onLostPointerCapture={(event) => handlePointerUp(event, true)}

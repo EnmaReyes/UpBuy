@@ -4,6 +4,10 @@ import { useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { SafeImage } from "@/components/shared/SafeImage";
 import CardStack, { type DeckCard } from "@/components/kokonutui/card-stack";
+import ImageLoupe from "@/components/kokonutui/contact-sheet";
+import ImageLightbox, {
+  type LightboxImage,
+} from "@/components/kokonutui/lightbox-grid";
 
 const GRADIENTS = [
   "linear-gradient(150deg,#EDE0CE 0%,#F5E9D7 48%,#D9C9B3 100%)",
@@ -39,6 +43,11 @@ export function ProductGallery({
   // llegan con dimensiones muy distintas, asi que el marco se ajusta a cada
   // una en vez de recortarlas con un `aspect-*` fijo.
   const [ratios, setRatios] = useState<Record<string, number>>({});
+  // Visor a pantalla completa: indice abierto y rect de la tarjeta de origen.
+  const [lightbox, setLightbox] = useState<{
+    index: number;
+    origin: DOMRect | null;
+  } | null>(null);
   const realImages = images.filter(Boolean);
 
   if (realImages.length === 0) {
@@ -117,6 +126,12 @@ export function ProductGallery({
   // completa con `object-contain`.
   const activeRatio = Math.min(Math.max(ratios[activeUrl] ?? 4 / 5, 3 / 5), 2);
 
+  const lightboxImages: LightboxImage[] = realImages.map((url, index) => ({
+    src: url,
+    alt: `${productName} — vista ${index + 1}`,
+    ratio: ratios[url] ?? 4 / 5,
+  }));
+
   const thumbnails = realImages.map((url, index) => (
     <button
       key={`${url}-${index}`}
@@ -151,7 +166,12 @@ export function ProductGallery({
       {/* En movil y tablet el cambio de imagen es un mazo que se arrastra. */}
       {useDeck ? (
         <div className="lg:hidden">
-          <CardStack accent="#D35400" cards={deckCards} showDetails={false} />
+          <CardStack
+            accent="#D35400"
+            cards={deckCards}
+            onCardTap={(index, rect) => setLightbox({ index, origin: rect })}
+            showDetails={false}
+          />
         </div>
       ) : null}
 
@@ -165,19 +185,20 @@ export function ProductGallery({
       >
       {/*
         El marco toma la proporcion real de la foto y se limita al alto de la
-        ventana (`maxWidth` calculado con `vh`). Asi la imagen no se recorta,
-        no se estira y no deja franjas vacias dentro del recuadro. El
-        `flex-1 min-w-0` es lo que evita que colapse en el layout horizontal
-        de desktop (antes medía 0 px porque solo tenia hijos absolutos).
+        ventana (`maxWidth` calculado con `vh`). `ImageLoupe` pone la lupa de
+        escritorio (solo con mouse); el toque en movil abre el visor completo.
+        El `flex-1 min-w-0` evita que colapse en el layout horizontal.
       */}
-      <div
-        className="relative mx-auto w-full overflow-hidden rounded-xl bg-muted lg:order-2 lg:min-w-0 lg:flex-1"
-        style={
+      <ImageLoupe
+        frameClassName="mx-auto w-full lg:order-2 lg:min-w-0 lg:flex-1"
+        frameStyle={
           {
             aspectRatio: String(activeRatio),
             maxWidth: `calc(78vh * ${activeRatio})`,
           } as CSSProperties
         }
+        ratio={activeRatio}
+        src={activeUrl}
       >
         <SafeImage
           key={activeUrl}
@@ -197,7 +218,22 @@ export function ProductGallery({
           className="absolute inset-0 h-full w-full object-contain"
           fallback={<GalleryFallback />}
         />
-      </div>
+
+        {/* Movil: tocar la imagen la abre a pantalla completa. */}
+        <button
+          type="button"
+          aria-label={`Ver ${productName} en grande`}
+          className="absolute inset-0 z-10 lg:hidden"
+          onClick={(event) =>
+            setLightbox({
+              index: safeActive,
+              origin:
+                event.currentTarget.parentElement?.getBoundingClientRect() ??
+                null,
+            })
+          }
+        />
+      </ImageLoupe>
 
       {realImages.length > 1 ? (
         vertical ? (
@@ -211,6 +247,15 @@ export function ProductGallery({
         )
       ) : null}
       </div>
+
+      {lightbox ? (
+        <ImageLightbox
+          images={lightboxImages}
+          index={lightbox.index}
+          onClose={() => setLightbox(null)}
+          origin={lightbox.origin}
+        />
+      ) : null}
     </div>
   );
 }
