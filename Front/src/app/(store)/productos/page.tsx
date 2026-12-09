@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { ProductCard } from "@/components/products/ProductCard";
 import { CatalogToolbar } from "@/components/products/CatalogToolbar";
 import { CatalogPagination } from "@/components/products/CatalogPagination";
+import { CategoryFilterMenu } from "@/components/products/CategoryFilterMenu";
 import {
   CatalogEmpty,
   CatalogUnavailable,
@@ -74,6 +75,9 @@ export default async function ProductosPage({ searchParams }: ProductosPageProps
     }),
   ]);
 
+  // Enlaces del filtro de categorias. Conservan la busqueda y la curaduria
+  // activas, pero NO propagan `pagina`: cambiar de categoria siempre vuelve a
+  // la primera pagina de resultados.
   const buildCategoryHref = (slug?: string) => {
     const query = new URLSearchParams();
     if (slug) query.set("categoria", slug);
@@ -84,6 +88,29 @@ export default async function ProductosPage({ searchParams }: ProductosPageProps
     const search = query.toString();
     return search ? `/productos?${search}` : "/productos";
   };
+
+  // Filtro de categorias resuelto en el servidor. Se monta como nodo y se pasa
+  // a la barra de herramientas para que quede inline con el resto de filtros.
+  const categoryFilter =
+    categories.length > 0 ? (
+      <CategoryFilterMenu
+        activeSlug={appliedCategorySlug}
+        items={[
+          {
+            id: "all",
+            name: "Todas las categorías",
+            slug: null,
+            href: buildCategoryHref(),
+          },
+          ...categories.map((category) => ({
+            id: category.id,
+            name: category.name,
+            slug: category.slug,
+            href: buildCategoryHref(category.slug),
+          })),
+        ]}
+      />
+    ) : null;
 
   return (
     <div className="bg-background">
@@ -130,26 +157,6 @@ export default async function ProductosPage({ searchParams }: ProductosPageProps
           {/* Encabezado de sección para no saltar de h1 a h3 en las tarjetas. */}
           <h2 className="sr-only">Resultados del catálogo</h2>
 
-          {categories.length > 0 ? (
-            <nav
-              aria-label="Filtrar por categoría"
-              className="mb-8 flex flex-wrap gap-2"
-            >
-              <CategoryPill href={buildCategoryHref()} active={!appliedCategorySlug}>
-                Todo
-              </CategoryPill>
-              {categories.map((category) => (
-                <CategoryPill
-                  key={category.id}
-                  href={buildCategoryHref(category.slug)}
-                  active={appliedCategorySlug === category.slug}
-                >
-                  {category.name}
-                </CategoryPill>
-              ))}
-            </nav>
-          ) : null}
-
           {productsResult.status === "rejected" ? (
             <CatalogUnavailable
               detail={
@@ -168,6 +175,7 @@ export default async function ProductosPage({ searchParams }: ProductosPageProps
                 featured={featured}
                 onlyNew={onlyNew}
                 bestSellers={bestSellers}
+                categoryFilter={categoryFilter}
               />
 
               {productsResult.value.products.length > 0 ? (
@@ -212,29 +220,5 @@ export default async function ProductosPage({ searchParams }: ProductosPageProps
         </div>
       </section>
     </div>
-  );
-}
-
-function CategoryPill({
-  href,
-  active,
-  children,
-}: {
-  href: string;
-  active: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={
-        active
-          ? "inline-flex h-10 items-center justify-center rounded-full bg-carbon px-4 text-sm font-semibold text-cream"
-          : "inline-flex h-10 items-center justify-center rounded-full border border-border bg-card px-4 text-sm font-medium text-carbon transition-colors hover:border-terracotta hover:text-terracotta-deep"
-      }
-    >
-      {children}
-    </Link>
   );
 }
