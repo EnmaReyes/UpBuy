@@ -27,7 +27,7 @@ export default async function CuentaLayout({
 
   return (
     <div className="bg-background pt-16">
-      <section className="relative isolate overflow-hidden bg-carbon pt-20 pb-20 text-cream">
+      <section className="relative isolate overflow-hidden bg-carbon pt-[calc(1.5rem+env(safe-area-inset-top))] pb-20 text-cream md:pt-20">
         <DotFieldBackground variant="perfil" />
         <div className="relative z-10 container-page">
           <p className="text-xs font-semibold tracking-[0.25em] text-terracotta uppercase">

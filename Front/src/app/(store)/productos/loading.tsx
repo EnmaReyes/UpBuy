@@ -10,7 +10,7 @@ const SKELETON_ITEMS = Array.from({ length: 8 }, (_, index) => index);
 export default function ProductosLoading() {
   return (
     <div className="bg-background" aria-busy="true" aria-live="polite">
-      <section className="relative isolate overflow-hidden bg-carbon pt-32 pb-28 sm:pt-36 lg:pb-36">
+      <section className="relative isolate overflow-hidden bg-carbon pt-[calc(2.5rem+env(safe-area-inset-top))] pb-28 md:pt-36 lg:pb-36">
         <div className="relative z-10 container-page">
           <div className="h-4 w-24 animate-pulse rounded bg-cream/20 motion-reduce:animate-none" />
           <div className="mt-8 grid gap-6 lg:grid-cols-12 lg:items-end">

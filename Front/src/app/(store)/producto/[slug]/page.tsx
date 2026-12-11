@@ -124,7 +124,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <div className="container-page pt-28 pb-4 sm:pt-32">
+      <div className="container-page pt-[calc(1.5rem+env(safe-area-inset-top))] pb-4 md:pt-32">
         <nav
           aria-label="Ruta de navegación"
           className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"

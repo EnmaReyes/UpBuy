@@ -52,7 +52,7 @@ const FAQ = [
 export default function ContactoPage() {
   return (
     <div className="bg-background">
-      <section className="relative isolate overflow-hidden bg-carbon pt-32 pb-32 text-cream sm:pt-36 lg:pb-40">
+      <section className="relative isolate overflow-hidden bg-carbon pt-[calc(2.5rem+env(safe-area-inset-top))] pb-32 text-cream md:pt-36 lg:pb-40">
         <DotFieldBackground variant="contacto" />
         <div className="relative z-10 container-page">
           <p className="text-xs font-semibold tracking-[0.25em] text-terracotta uppercase">

@@ -66,7 +66,7 @@ export default async function TrackingPage({
 
   return (
     <div className="bg-background">
-      <section className="bg-carbon pt-28 pb-14 text-cream sm:pt-32">
+      <section className="bg-carbon pt-[calc(1.5rem+env(safe-area-inset-top))] pb-14 text-cream md:pt-32">
         <div className="container-page">
           <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.25em] text-terracotta uppercase">
             <Truck className="h-4 w-4" aria-hidden="true" />

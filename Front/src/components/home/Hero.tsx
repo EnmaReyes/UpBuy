@@ -45,7 +45,7 @@ export function Hero({ featured }: HeroProps) {
         className="absolute inset-0 -z-10 bg-[radial-gradient(120%_90%_at_80%_10%,rgba(211,84,0,0.18)_0%,rgba(11,11,11,0)_60%)]"
       />
 
-      <div className="mx-auto grid max-w-[1440px] items-center gap-10 px-4 pt-28 pb-16 sm:px-6 sm:pt-32 lg:grid-cols-12 lg:gap-8 lg:px-10 lg:pt-36 lg:pb-24">
+      <div className="mx-auto grid max-w-[1440px] items-center gap-10 px-4 pt-[calc(2rem+env(safe-area-inset-top))] pb-16 sm:px-6 md:pt-32 lg:grid-cols-12 lg:gap-8 lg:px-10 lg:pt-36 lg:pb-24">
         <motion.div
           variants={shouldReduceMotion ? undefined : container}
           initial={shouldReduceMotion ? undefined : "hidden"}

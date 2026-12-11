@@ -27,7 +27,7 @@ export function LegalPageShell({
 
   return (
     <div className="bg-background" data-legal-doc>
-      <section className="relative isolate overflow-hidden bg-carbon pt-32 pb-14 text-cream sm:pt-36 sm:pb-16 print:bg-white print:pt-0 print:pb-0 print:text-black">
+      <section className="relative isolate overflow-hidden bg-carbon pt-[calc(2.5rem+env(safe-area-inset-top))] pb-14 text-cream md:pt-36 sm:pb-16 print:bg-white print:pt-0 print:pb-0 print:text-black">
         <div className="print:hidden" aria-hidden="true">
           <DotFieldBackground variant="legal" />
         </div>

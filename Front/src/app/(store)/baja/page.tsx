@@ -22,7 +22,7 @@ export default async function BajaPage({
   const result = await confirmUnsubscribe(token ?? "");
 
   return (
-    <main className="bg-cream pt-28">
+    <main className="bg-cream pt-[calc(1.5rem+env(safe-area-inset-top))] md:pt-28">
       <section className="container-page pb-20">
         <div className="mx-auto max-w-[560px] rounded-2xl bg-white p-8 shadow-sm">
           <p className="font-heading text-sm font-bold tracking-[0.3em] text-terracotta">

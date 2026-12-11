@@ -48,7 +48,7 @@ export default function AuthLayout({
       </aside>
 
       <main className="flex flex-col">
-        <div className="flex items-center justify-between p-6 lg:hidden">
+        <div className="flex items-center justify-between px-6 pb-6 pt-[calc(1.5rem+env(safe-area-inset-top))] lg:hidden">
           <Link
             href="/"
             className="font-heading text-xl font-bold tracking-tight text-carbon"

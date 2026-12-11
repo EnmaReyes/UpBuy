@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Manrope } from "next/font/google";
 import "./globals.css";
 
@@ -28,6 +28,15 @@ export const metadata: Metadata = {
     address: false,
     date: false,
   },
+};
+
+// `viewportFit: "cover"` habilita `env(safe-area-inset-*)`: la barra inferior
+// movil y el contenido la usan para no quedar bajo el notch o el home indicator.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0B0B0B",
 };
 
 export default function RootLayout({

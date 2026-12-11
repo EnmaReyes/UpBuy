@@ -114,7 +114,7 @@ export default async function ProductosPage({ searchParams }: ProductosPageProps
 
   return (
     <div className="bg-background">
-      <section className="relative isolate overflow-hidden bg-carbon pt-32 pb-28 text-cream sm:pt-36 lg:pb-36">
+      <section className="relative isolate overflow-hidden bg-carbon pt-[calc(2.5rem+env(safe-area-inset-top))] pb-28 text-cream md:pt-36 lg:pb-36">
         <DotFieldBackground variant="tienda" />
         <div className="relative z-10 container-page">
           <Link

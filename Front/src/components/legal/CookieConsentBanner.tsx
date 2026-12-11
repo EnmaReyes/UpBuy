@@ -63,7 +63,7 @@ export function CookieConsentBanner() {
   if (!open) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[65] p-3 sm:p-4 print:hidden">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--mobile-tabbar-offset)+0.75rem)] z-[65] p-3 sm:p-4 md:bottom-0 print:hidden">
       <section
         role="region"
         aria-labelledby="cookie-banner-title"

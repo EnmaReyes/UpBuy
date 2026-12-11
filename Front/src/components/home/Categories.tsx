@@ -82,7 +82,7 @@ export function Categories({ categories }: CategoriesProps) {
   return (
     <section
       id="encuentra-tu-estilo"
-      className="scroll-mt-24 bg-background py-10 sm:py-20 lg:py-24"
+      className="scroll-mt-6 bg-background py-10 sm:py-20 lg:py-24 md:scroll-mt-24"
     >
       <div className="mx-auto w-full max-w-[1120px] px-5 sm:px-8">
         {/* Encabezado: antetitulo + titular a la izquierda, CTA a la derecha. */}

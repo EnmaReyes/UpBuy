@@ -41,7 +41,7 @@ export default async function CheckoutPage() {
 
   return (
     <div className="bg-background">
-      <section className="bg-carbon pt-28 pb-12 text-cream sm:pt-32">
+      <section className="bg-carbon pt-[calc(1.5rem+env(safe-area-inset-top))] pb-12 text-cream md:pt-32">
         <div className="container-page">
           <p className="text-xs font-semibold tracking-[0.25em] text-terracotta uppercase">
             Último paso

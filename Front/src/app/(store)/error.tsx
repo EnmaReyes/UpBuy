@@ -22,7 +22,7 @@ export default function StoreError({
   }, [error]);
 
   return (
-    <section className="section-y pt-28 sm:pt-32">
+    <section className="section-y pt-[calc(2.5rem+env(safe-area-inset-top))] md:pt-32">
       <div className="container-page">
         <div className="mx-auto flex max-w-xl flex-col items-center gap-3 rounded-xl border border-terracotta/30 bg-terracotta/5 px-6 py-14 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-terracotta/10 text-terracotta-deep">
