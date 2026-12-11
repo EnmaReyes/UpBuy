@@ -33,6 +33,7 @@ const { CatalogSyncRun } = require("./CatalogSyncRun.js");
 const { ProductHomeSection } = require("./ProductHomeSection.js");
 const { Campaign } = require("./Campaign.js");
 const { CampaignRecipient } = require("./CampaignRecipient.js");
+const { NewsletterSubscriber } = require("./NewsletterSubscriber.js");
 
 // ------------------------------- Campanas ------------------------------
 // Destinatario -> usuario: nombre visible en el detalle de la campana.
@@ -40,6 +41,13 @@ CampaignRecipient.belongsTo(Usuarios, {
   foreignKey: "userId",
   as: "user",
   sourceKey: "id",
+});
+
+// Destinatario -> suscriptor del boletin (campanas al segmento newsletter).
+CampaignRecipient.belongsTo(NewsletterSubscriber, {
+  foreignKey: "subscriberId",
+  as: "subscriber",
+  targetKey: "id",
 });
 
 // ------------------------------- Pedidos -------------------------------

@@ -11,15 +11,14 @@ const { sendEmail } = require("./gmail.js");
 const {
   GOOGLE_MAIL_FROM,
 } = require("../config.js");
+const { isValidEmail } = require("../Utils/email.js");
+const { escapeHtml } = require("./campaigns/render.js");
 const { createLogger } = require("../Utils/logger.js");
 
 const log = createLogger("contacto");
 
 // Campos obligatorios del formulario de contacto.
 const CAMPOS_REQUERIDOS = ["name", "email", "subject", "message"];
-
-const EMAIL_REGEX =
-  /^(?=.{1,255}$)(?=.{1,64}@)[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 
 // Elimina etiquetas HTML y caracteres de control para evitar inyeccion en el
 // cuerpo del correo y en la base de datos.
@@ -30,9 +29,6 @@ const sanitizar = (valor) => {
     .replace(/[\r\n]+/g, " ")
     .trim();
 };
-
-// Valida el email con una expresion regular sencilla y segura.
-const emailValido = (email) => EMAIL_REGEX.test(email);
 
 // Construye el cuerpo de texto plano del correo que recibira el equipo de
 // soporte de UPBUY.
@@ -45,14 +41,6 @@ const construirCuerpoTexto = ({ name, email, subject, message }) =>
 
 // Construye el cuerpo HTML del correo para el equipo de soporte.
 const construirCuerpoHtml = ({ name, email, subject, message }) => {
-  const escaparHtml = (texto) =>
-    String(texto)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;");
-
   return `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -73,26 +61,26 @@ const construirCuerpoHtml = ({ name, email, subject, message }) => {
         <table width="100%" cellpadding="0" cellspacing="0" border="0">
           <tr>
             <td style="padding: 8px 0; font-weight: bold; color: #D35400; width: 90px;">Nombre:</td>
-            <td style="padding: 8px 0;">${escaparHtml(name)}</td>
+            <td style="padding: 8px 0;">${escapeHtml(name)}</td>
           </tr>
           <tr>
             <td style="padding: 8px 0; font-weight: bold; color: #D35400;">Correo:</td>
-            <td style="padding: 8px 0;">${escaparHtml(email)}</td>
+            <td style="padding: 8px 0;">${escapeHtml(email)}</td>
           </tr>
           <tr>
             <td style="padding: 8px 0; font-weight: bold; color: #D35400;">Asunto:</td>
-            <td style="padding: 8px 0;">${escaparHtml(subject)}</td>
+            <td style="padding: 8px 0;">${escapeHtml(subject)}</td>
           </tr>
         </table>
         <div style="margin-top: 20px; padding: 16px; background-color: #F5E9D7; border-radius: 8px;">
           <p style="margin: 0 0 8px; font-weight: bold; color: #0B0B0B;">Mensaje:</p>
-          <p style="margin: 0; color: #0B0B0B; white-space: pre-wrap; font-family: Manrope, sans-serif;">${escaparHtml(message)}</p>
+          <p style="margin: 0; color: #0B0B0B; white-space: pre-wrap; font-family: Manrope, sans-serif;">${escapeHtml(message)}</p>
         </div>
       </td>
     </tr>
     <tr>
       <td style="padding: 24px 32px; font-size: 12px; color: #8B6F56; border-top: 1px solid #D35400;">
-        Este mensaje fue enviado desde el formulario publico de UPBUY. Responde directamente a ${escaparHtml(email)}.
+        Este mensaje fue enviado desde el formulario publico de UPBUY. Responde directamente a ${escapeHtml(email)}.
       </td>
     </tr>
   </table>
@@ -169,7 +157,7 @@ const validarYSanitizar = (body) => {
     throw error;
   }
 
-  if (!emailValido(email)) {
+  if (!isValidEmail(email)) {
     const error = new Error("El correo electronico no es valido.");
     error.status = 422;
     error.code = "EMAIL_INVALIDO";

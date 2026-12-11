@@ -2,18 +2,47 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { AlertCircle, Check } from "lucide-react";
+import { subscribeNewsletter } from "@/services/newsletter";
 
-// Newsletter: el formulario queda preparado, pero NO simula una suscripción.
-// Mientras el backend no exponga un endpoint de suscripción, el envío muestra
-// un aviso explícito de integración pendiente (ver docs/BACKEND_INTEGRATION.md).
+type FormStatus = "idle" | "pending" | "success" | "error";
+
+// Newsletter de la portada: alta con doble opt-in.
+//
+// El formulario no activa la suscripción: el backend guarda la solicitud en
+// estado pendiente y envía un enlace de confirmación. Hasta que la persona lo
+// abre, no recibe ningún correo promocional. La baja está en cada correo.
 export function Newsletter() {
-  const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "pending">("idle");
+  const [status, setStatus] = useState<FormStatus>("idle");
+  const [message, setMessage] = useState<string | null>(null);
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+
     setStatus("pending");
+    setMessage(null);
+
+    try {
+      const response = await subscribeNewsletter({
+        email: String(formData.get("email") || ""),
+        marketingConsent: formData.get("marketingConsent") === "on",
+        source: "home",
+      });
+
+      setStatus("success");
+      setMessage(response.message);
+      form.reset();
+    } catch (error) {
+      setStatus("error");
+      setMessage(
+        error instanceof Error && error.message
+          ? error.message
+          : "No se pudo procesar la suscripción. Inténtalo de nuevo más tarde.",
+      );
+    }
   };
 
   return (
@@ -38,10 +67,11 @@ export function Newsletter() {
                   </label>
                   <input
                     id="newsletter-email"
+                    name="email"
                     type="email"
                     required
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    autoComplete="email"
+                    inputMode="email"
                     placeholder="tu@correo.com"
                     className="h-12 w-full rounded-lg border border-carbon/20 bg-card px-4 text-sm text-carbon placeholder:text-muted-foreground focus-visible:border-terracotta focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:outline-none"
                   />
@@ -51,7 +81,7 @@ export function Newsletter() {
                   disabled={status === "pending"}
                   className="h-12 rounded-full bg-terracotta-deep px-7 text-sm font-semibold text-cream transition-colors hover:bg-[#8F3900] disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  Suscribirme
+                  {status === "pending" ? "Enviando…" : "Suscribirme"}
                 </button>
               </div>
 
@@ -75,20 +105,38 @@ export function Newsletter() {
               </label>
             </form>
 
-            {status === "pending" ? (
+            {status === "success" && message ? (
               <p
                 role="status"
-                className="mt-3 flex items-start gap-2 text-xs text-coffee-deep"
+                className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-coffee-deep"
               >
-                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-terracotta-deep" aria-hidden="true" />
-                La suscripción todavía no está disponible: falta el endpoint de newsletter en el
-                backend. Tu correo no fue almacenado.
+                <Check
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-terracotta-deep"
+                  aria-hidden="true"
+                />
+                {message}
               </p>
-            ) : (
-              <p className="mt-3 text-xs text-muted-foreground">
-                Integración pendiente: el backend aún no expone un endpoint de suscripción.
+            ) : null}
+
+            {status === "error" && message ? (
+              <p
+                role="alert"
+                className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-red-deep"
+              >
+                <AlertCircle
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-deep"
+                  aria-hidden="true"
+                />
+                {message}
               </p>
-            )}
+            ) : null}
+
+            {status === "idle" || status === "pending" ? (
+              <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+                Doble confirmación: no recibirás novedades hasta que confirmes el enlace que te
+                enviamos. Puedes darte de baja cuando quieras.
+              </p>
+            ) : null}
           </div>
         </div>
       </div>

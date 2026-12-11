@@ -2,6 +2,7 @@ const express = require("express");
 
 const authRoutes = require("./Rutas/auth.js");
 const contactoRoutes = require("./Rutas/contacto.js");
+const newsletterRoutes = require("./Rutas/newsletter.js");
 const userRoutes = require("./Rutas/user.js");
 const usersRoutes = require("./Rutas/users.js");
 const notificationsRoutes = require("./Rutas/notifications.js");
@@ -12,6 +13,7 @@ const adminAdminsRoutes = require("./Rutas/adminAdmins.js");
 const adminMeRoutes = require("./Rutas/adminMe.js");
 const adminAuditRoutes = require("./Rutas/adminAudit.js");
 const adminCampaignsRoutes = require("./Rutas/adminCampaigns.js");
+const adminNewsletterRoutes = require("./Rutas/adminNewsletter.js");
 const adminWhatsappRoutes = require("./Rutas/adminWhatsapp.js");
 const publicCampaignsRoutes = require("./Rutas/publicCampaigns.js");
 const paymentsRoutes = require("./Rutas/payments.js");
@@ -33,6 +35,9 @@ const {
 const {
   ensureCampaignSchema,
 } = require("./DataBase/ensureCampaignSchema.js");
+const {
+  ensureNewsletterSchema,
+} = require("./DataBase/ensureNewsletterSchema.js");
 const { ensurePanelIndexes } = require("./DataBase/ensurePanelIndexes.js");
 const {
   ensureCatalogSchema,
@@ -129,6 +134,10 @@ const initializeDatabase = async () => {
   // Seguridad administrativa: rol, permisos, sesiones revocables y
   // auditoria de autenticacion (ADM-S1).
   await ensureAdminSecuritySchema();
+
+  // Boletin de la portada: suscriptores con doble opt-in. Va antes de
+  // campanas porque campaign_recipients referencia esta tabla.
+  await ensureNewsletterSchema();
 
   // Campanas de difusion: consentimiento, campaigns y campaign_recipients
   // (ADM-7).
@@ -300,6 +309,7 @@ app.use(async (req, res, next) => {
 // Rutas
 app.use("/api/auth", authRoutes);
 app.use("/api/contacto", contactoRoutes);
+app.use("/api/newsletter", newsletterRoutes);
 app.use("/api/user", userRoutes);
 // API canonica del comprador: /api/users/me (+ direcciones).
 app.use("/api/users", usersRoutes);
@@ -318,6 +328,7 @@ app.use("/api/admin/admins", adminAdminsRoutes);
 app.use("/api/admin/audit", adminAuditRoutes);
 // Campanas de difusion (ADM-7) y baja publica.
 app.use("/api/admin/campaigns", adminCampaignsRoutes);
+app.use("/api/admin/newsletter", adminNewsletterRoutes);
 // Estado y prueba de WhatsApp Cloud API (ADM-8).
 app.use("/api/admin/whatsapp", adminWhatsappRoutes);
 app.use("/api/public/campaigns", publicCampaignsRoutes);

@@ -25,6 +25,16 @@ const isGmailConfigured = () =>
       process.env.GMAIL_TOKEN_ENCRYPTION_KEY,
   );
 
+// Correo transaccional (contacto y boletin): usa el refresh token de larga
+// duracion de las variables de entorno, no el OAuth por administrador. No
+// necesita GMAIL_TOKEN_ENCRYPTION_KEY porque el token no se guarda en la base.
+const isTransactionalEmailConfigured = () =>
+  Boolean(
+    process.env.GOOGLE_MAIL_CLIENT_ID &&
+      process.env.GOOGLE_MAIL_CLIENT_SECRET &&
+      process.env.GOOGLE_MAIL_REFRESH_TOKEN,
+  );
+
 const getClient = () =>
   new OAuth2Client(
     process.env.GOOGLE_MAIL_CLIENT_ID,
@@ -166,6 +176,7 @@ module.exports = {
   hasRefreshToken,
   getRefreshToken,
   isGmailConfigured,
+  isTransactionalEmailConfigured,
   sendEmail,
   SCOPES,
 };

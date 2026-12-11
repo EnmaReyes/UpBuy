@@ -878,12 +878,17 @@ export type GmailStatus = {
   redirectPath: string | null;
 };
 
-export type CampaignSegment = "todos" | "compradores" | "sin_compras";
+export type CampaignSegment =
+  | "todos"
+  | "compradores"
+  | "sin_compras"
+  | "newsletter";
 
 export const CAMPAIGN_SEGMENT_LABELS: Record<CampaignSegment, string> = {
-  todos: "Todos con consentimiento",
+  todos: "Todos los contactos",
   compradores: "Solo compradores",
-  sin_compras: "Registrados sin pedidos",
+  sin_compras: "Sin compras",
+  newsletter: "Solo boletín",
 };
 
 export type AudiencePreview = {
@@ -895,6 +900,7 @@ export type AudiencePreview = {
     email: string;
     name: string;
     optedInAt: string | null;
+    source: "usuario" | "boletin";
   }[];
 };
 
@@ -938,13 +944,20 @@ export type CampaignListResponse = {
 
 export type CampaignRecipientRow = {
   id: string;
-  userId: string;
+  userId: string | null;
+  subscriberId?: string | null;
   email: string;
   status: "pending" | "claimed" | "sent" | "failed" | "excluded";
   error: string | null;
   sentAt: string | null;
   createdAt: string;
   user?: { name: string | null; lastName: string | null } | null;
+  subscriber?: {
+    id: string;
+    email: string;
+    status: string;
+    confirmedAt: string | null;
+  } | null;
 };
 
 export type CampaignDetail = {
@@ -956,9 +969,57 @@ export type SendBatchResult = {
   sent: number;
   failed: number;
   remaining: number;
-  errors: { userId: string; email?: string; phone?: string; error: string }[];
+  errors: {
+    userId: string | null;
+    subscriberId?: string | null;
+    email?: string;
+    phone?: string;
+    error: string;
+  }[];
   dailyLimitReached?: boolean;
   done?: boolean;
+};
+
+// ---------------------------------------------------------------------------
+// Suscriptores del boletín (fase 2 de difusión)
+// ---------------------------------------------------------------------------
+
+export type NewsletterSubscriberStatus =
+  | "pending"
+  | "active"
+  | "unsubscribed";
+
+export const NEWSLETTER_STATUS_LABELS: Record<
+  NewsletterSubscriberStatus,
+  string
+> = {
+  pending: "Pendiente",
+  active: "Activo",
+  unsubscribed: "Baja",
+};
+
+export type NewsletterSubscriberRow = {
+  id: string;
+  email: string;
+  status: NewsletterSubscriberStatus;
+  source: string;
+  consentAt: string;
+  confirmedAt: string | null;
+  unsubscribedAt: string | null;
+  createdAt: string;
+};
+
+export type NewsletterSubscribersResponse = {
+  subscribers: NewsletterSubscriberRow[];
+  total: number;
+  limit: number;
+  offset: number;
+  counts: {
+    pending: number;
+    active: number;
+    unsubscribed: number;
+    total: number;
+  };
 };
 
 // ---------------------------------------------------------------------------

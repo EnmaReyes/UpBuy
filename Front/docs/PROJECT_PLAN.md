@@ -349,9 +349,8 @@ Decisiones y límites:
 - Panel administrativo fuera del alcance del front público.
 - Solo `NEXT_PUBLIC_API_URL` es necesaria; el mercado está fijado en
   `src/config/market.config.ts`.
-- El endpoint de newsletter no existe: la Home lo declara como pendiente y no
-  simula la suscripción.
-- El endpoint de contacto tampoco existe: `/contacto` lo declara y no envía ni
-  almacena el formulario.
+- Newsletter y contacto ya están integrados: `POST /api/newsletter` (doble
+  opt-in) y `POST /api/contacto` (ver `BACKEND_INTEGRATION.md`). No quedan
+  formularios simulados en la tienda.
 - Las imágenes de producto se muestran con `<img>` porque el dominio del
   proveedor no está fijado; al definirlo se puede migrar a `next/image`.

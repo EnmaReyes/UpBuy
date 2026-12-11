@@ -37,6 +37,7 @@ const { AdminMfaChallenge } = require("./AdminMfaChallenge.js");
 const { AdminBackupCode } = require("./AdminBackupCode.js");
 const { Campaign } = require("./Campaign.js");
 const { CampaignRecipient } = require("./CampaignRecipient.js");
+const { NewsletterSubscriber } = require("./NewsletterSubscriber.js");
 const { MastershopAttrAlias } = require("./MastershopAttrAlias.js");
 const {
   MastershopOrderOutbox,
@@ -84,6 +85,7 @@ module.exports = {
   AdminBackupCode,
   Campaign,
   CampaignRecipient,
+  NewsletterSubscriber,
   // Integracion MasterShop (pago aprobado -> pedido)
   MastershopAttrAlias,
   MastershopOrderOutbox,

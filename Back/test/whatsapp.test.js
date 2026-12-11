@@ -23,6 +23,9 @@ const {
   ensureCampaignSchema,
 } = require("../DataBase/ensureCampaignSchema.js");
 const {
+  ensureNewsletterSchema,
+} = require("../DataBase/ensureNewsletterSchema.js");
+const {
   normalizePhone,
   waMeLink,
 } = require("../Services/whatsapp/index.js");
@@ -94,6 +97,7 @@ let dbError = null;
 test.before(async () => {
   try {
     await sequelize.authenticate();
+    await ensureNewsletterSchema();
     await ensureCampaignSchema();
   } catch (error) {
     dbError = error;

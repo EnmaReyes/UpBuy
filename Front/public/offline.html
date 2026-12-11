@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0B0B0B" />
+    <meta name="robots" content="noindex" />
+    <title>Sin conexión — UPBUY</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: calc(2rem + env(safe-area-inset-top)) 1.5rem
+          calc(2rem + env(safe-area-inset-bottom));
+        background: #0b0b0b;
+        color: #f5e9d7;
+        text-align: center;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, Manrope,
+          sans-serif;
+      }
+      .card {
+        max-width: 24rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1.25rem;
+      }
+      img {
+        width: 96px;
+        height: 96px;
+        object-fit: contain;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.5rem;
+      }
+      p {
+        margin: 0;
+        color: rgba(245, 233, 215, 0.72);
+        line-height: 1.6;
+      }
+      button {
+        margin-top: 0.5rem;
+        min-height: 44px;
+        padding: 0 1.5rem;
+        border: 0;
+        border-radius: 9999px;
+        background: #d35400;
+        color: #0b0b0b;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid #f5e9d7;
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <img src="/icons/icon-192.png" alt="UPBUY" width="96" height="96" />
+      <h1>Sin conexión</h1>
+      <p>
+        No pudimos cargar UPBUY. Revisa tu conexión a internet e inténtalo de
+        nuevo.
+      </p>
+      <button type="button" onclick="location.reload()">Reintentar</button>
+    </main>
+  </body>
+</html>

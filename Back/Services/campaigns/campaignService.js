@@ -14,22 +14,21 @@
 //     gmail.sendEmail) y nunca se registra en logs.
 
 const { Op } = require("sequelize");
-const jwt = require("jsonwebtoken");
 const { sequelize } = require("../../DataBase/db.js");
 const {
   Campaign,
   CampaignRecipient,
+  NewsletterSubscriber,
   Usuarios,
   Order,
 } = require("../../DataBase/models/index.js");
 const gmail = require("../gmail.js");
 const whatsapp = require("../whatsapp/index.js");
 const {
+  buildNewsletterUnsubscribeUrl,
+} = require("../newsletter.service.js");
+const {
   CAMPAIGN_DAILY_LIMIT,
-  JWT_SECRET,
-  JWT_ALGORITHM,
-  JWT_ISSUER,
-  JWT_AUDIENCE,
   FRONTEND_URL,
   WHATSAPP_TEMPLATE_MARKETING,
   WHATSAPP_TEMPLATE_LANG,
@@ -38,13 +37,17 @@ const {
   SEGMENTS,
   SEGMENT_LABELS,
   isValidSegment,
-  audienceWhere,
+  resolveEmailAudience,
   previewAudience,
   previewWhatsappAudience,
   whatsappAudience,
 } = require("../consent.js");
 const { createState, verifyState, PURPOSE } = require("./oauthState.js");
 const { renderTemplate, buildHtmlDocument } = require("./render.js");
+const {
+  signPurposeToken,
+  verifyPurposeToken,
+} = require("../../Utils/signedToken.js");
 const { createLogger } = require("../../Utils/logger.js");
 
 const log = createLogger("campaigns");
@@ -201,10 +204,7 @@ const createCampaign = async ({
     );
   }
 
-  const recipients = await Usuarios.findAll({
-    where: audienceWhere(segment),
-    attributes: ["id", "email"],
-  });
+  const recipients = await resolveEmailAudience(segment);
 
   if (recipients.length === 0) {
     throw new CampaignError(
@@ -228,13 +228,15 @@ const createCampaign = async ({
       { transaction },
     );
 
-    // DENTRO de una campana el par (campaignId, userId) es unico (indice en
-    // ensureCampaignSchema): reintentar jamas duplica destinatarios.
+    // DENTRO de una campana el par (campaignId, userId) es unico y el par
+    // (campaignId, subscriberId) tambien (indices en ensureCampaignSchema):
+    // reintentar jamas duplica destinatarios.
     await CampaignRecipient.bulkCreate(
-      recipients.map((user) => ({
+      recipients.map((recipient) => ({
         campaignId: campaign.id,
-        userId: user.id,
-        email: user.email,
+        userId: recipient.userId,
+        subscriberId: recipient.subscriberId,
+        email: recipient.email,
         status: "pending",
       })),
       { transaction, ignoreDuplicates: true },
@@ -272,6 +274,22 @@ const variablesFor = async (userId) => {
   };
 };
 
+// Los suscriptores del boletin no tienen cuenta ni pedidos: las variables de
+// plantilla se resuelven con valores neutros para no romper el render.
+const variablesForRecipient = async (recipient) => {
+  if (recipient.subscriberId) {
+    return { nombre: "cliente", ultimoPedido: "", ciudad: "" };
+  }
+  return variablesFor(recipient.userId);
+};
+
+// La baja de un suscriptor del boletin usa el token y la pagina del boletin;
+// la de un usuario, el token de campanas y la pagina /baja del front.
+const unsubscribeUrlForRecipient = (recipient) =>
+  recipient.subscriberId
+    ? buildNewsletterUnsubscribeUrl(recipient.subscriberId)
+    : buildUnsubscribeUrl(recipient.userId);
+
 // ---------------------------------------------------------------------------
 // Envio por lotes
 // ---------------------------------------------------------------------------
@@ -299,26 +317,38 @@ const claimBatch = async (campaignId) => {
       WHERE cr.id IN (
         SELECT r.id
           FROM campaign_recipients r
-          JOIN usuarios u ON u.id = r."userId"
+          LEFT JOIN usuarios u ON u.id = r."userId"
+          LEFT JOIN newsletter_subscribers s ON s.id = r."subscriberId"
          WHERE r."campaignId" = :campaignId
            AND r.status = 'pending'
-           AND u."marketingOptIn" = true
-           AND u."unsubscribedAt" IS NULL
-           AND u."emailBouncedAt" IS NULL
-           AND u.email IS NOT NULL
-           AND u.role = 'customer'
-           AND u.disabled = false
+           AND (
+             (
+               r."userId" IS NOT NULL
+               AND u."marketingOptIn" = true
+               AND u."unsubscribedAt" IS NULL
+               AND u."emailBouncedAt" IS NULL
+               AND u.email IS NOT NULL
+               AND u.role = 'customer'
+               AND u.disabled = false
+             )
+             OR
+             (
+               r."subscriberId" IS NOT NULL
+               AND s.status = 'active'
+             )
+           )
          ORDER BY r.id
          LIMIT :batchSize
          FOR UPDATE OF r SKIP LOCKED
       )
-      RETURNING cr.id, cr."userId", cr.email`,
+      RETURNING cr.id, cr."userId", cr."subscriberId", cr.email`,
     { replacements: { campaignId, batchSize: BATCH_SIZE } },
   );
 
   return claimed.map((row) => ({
     recipientId: row.id,
     userId: row.userId,
+    subscriberId: row.subscriberId,
     email: row.email,
   }));
 };
@@ -329,13 +359,32 @@ const markExcluded = async (campaignId) => {
   const [, meta] = await sequelize.query(
     `UPDATE campaign_recipients cr
         SET status = 'excluded'
-      FROM usuarios u
-      WHERE cr."userId" = u.id
-        AND cr."campaignId" = :campaignId
+      WHERE cr."campaignId" = :campaignId
         AND cr.status = 'pending'
-        AND (u."marketingOptIn" IS DISTINCT FROM true
-             OR u."unsubscribedAt" IS NOT NULL
-             OR u."emailBouncedAt" IS NOT NULL)`,
+        AND (
+          (
+            cr."userId" IS NOT NULL
+            AND NOT EXISTS (
+              SELECT 1 FROM usuarios u
+               WHERE u.id = cr."userId"
+                 AND u."marketingOptIn" = true
+                 AND u."unsubscribedAt" IS NULL
+                 AND u."emailBouncedAt" IS NULL
+                 AND u.email IS NOT NULL
+                 AND u.role = 'customer'
+                 AND u.disabled = false
+            )
+          )
+          OR
+          (
+            cr."subscriberId" IS NOT NULL
+            AND NOT EXISTS (
+              SELECT 1 FROM newsletter_subscribers s
+               WHERE s.id = cr."subscriberId"
+                 AND s.status = 'active'
+            )
+          )
+        )`,
     { replacements: { campaignId } },
   );
 
@@ -387,7 +436,7 @@ const sendBatchForCampaign = async ({ campaign, refreshToken }) => {
 
   for (const recipient of batch) {
     try {
-      const values = await variablesFor(recipient.userId);
+      const values = await variablesForRecipient(recipient);
       const rendered = renderTemplate(campaign.body, values);
 
       await gmail.sendEmail({
@@ -396,7 +445,7 @@ const sendBatchForCampaign = async ({ campaign, refreshToken }) => {
         body: rendered.text,
         html: buildHtmlDocument({
           textHtml: rendered.html,
-          unsubscribeUrl: buildUnsubscribeUrl(recipient.userId),
+          unsubscribeUrl: unsubscribeUrlForRecipient(recipient),
         }),
         refreshToken,
       });
@@ -415,6 +464,7 @@ const sendBatchForCampaign = async ({ campaign, refreshToken }) => {
       failed += 1;
       errors.push({
         userId: recipient.userId,
+        subscriberId: recipient.subscriberId,
         email: recipient.email,
         error: message,
       });
@@ -530,6 +580,13 @@ const createWhatsappCampaign = async ({ adminId, body, segment }) => {
   }
   if (!isValidSegment(segment)) {
     throw new CampaignError(400, "CAMPAIGN_SEGMENT_INVALID", "Segmento de audiencia inválido");
+  }
+  if (segment === SEGMENTS.newsletter) {
+    throw new CampaignError(
+      400,
+      "CAMPAIGN_SEGMENT_INVALID",
+      "El boletín no tiene teléfonos: usa el canal email",
+    );
   }
 
   const { eligible, invalidPhoneIds } = await whatsappAudience(segment);
@@ -881,12 +938,10 @@ const whatsappManualCsv = async ({ campaignId }) => {
 
 // Sin expiracion: la baja debe funcionar siempre.
 const unsubscribeTokenFor = (userId) =>
-  jwt.sign({ purpose: UNSUB_PURPOSE, userId }, JWT_SECRET, {
-    algorithm: JWT_ALGORITHM,
-    issuer: JWT_ISSUER,
-    audience: JWT_AUDIENCE,
-    subject: String(userId),
-  });
+  signPurposeToken(
+    { purpose: UNSUB_PURPOSE, userId },
+    { subject: userId },
+  );
 
 const buildUnsubscribeUrl = (userId) =>
   `${(FRONTEND_URL || "").replace(/\/+$/, "") || "https://upbuy.co"}/baja?token=${encodeURIComponent(
@@ -894,17 +949,9 @@ const buildUnsubscribeUrl = (userId) =>
   )}`;
 
 const verifyUnsubscribeToken = (token) => {
-  try {
-    const payload = jwt.verify(token, JWT_SECRET, {
-      algorithm: JWT_ALGORITHM,
-      issuer: JWT_ISSUER,
-      audience: JWT_AUDIENCE,
-    });
-    if (payload.purpose !== UNSUB_PURPOSE || !payload.userId) return null;
-    return { userId: payload.userId };
-  } catch {
-    return null;
-  }
+  const payload = verifyPurposeToken(token, UNSUB_PURPOSE);
+  if (!payload?.userId) return null;
+  return { userId: payload.userId };
 };
 
 // Aplica la desuscripcion. Idempotente: darse de baja dos veces no falla.
@@ -925,8 +972,24 @@ const unsubscribeByToken = async (token) => {
     throw new CampaignError(404, "UNSUBSCRIBE_USER_NOT_FOUND", "No encontramos esta cuenta");
   }
 
+  const now = new Date();
+
   if (!user.unsubscribedAt) {
-    await user.update({ unsubscribedAt: new Date(), marketingOptIn: false });
+    await user.update({ unsubscribedAt: now, marketingOptIn: false });
+  }
+
+  // La baja de email manda para el mismo buzon: si el correo tambien esta
+  // suscrito al boletin, se da de baja tambien (idempotente).
+  if (user.email) {
+    await NewsletterSubscriber.update(
+      { status: "unsubscribed", unsubscribedAt: now },
+      {
+        where: {
+          email: String(user.email).toLowerCase(),
+          status: { [Op.ne]: "unsubscribed" },
+        },
+      },
+    );
   }
 
   return { email: user.email };
@@ -1009,12 +1072,27 @@ const campaignDetail = async (id) => {
     where: { campaignId: id },
     order: [["status", "ASC"], ["createdAt", "ASC"]],
     limit: 500,
-    attributes: ["id", "userId", "email", "status", "error", "sentAt", "createdAt"],
+    attributes: [
+      "id",
+      "userId",
+      "subscriberId",
+      "email",
+      "status",
+      "error",
+      "sentAt",
+      "createdAt",
+    ],
     include: [
       {
         model: Usuarios,
         as: "user",
         attributes: ["name", "lastName"],
+        required: false,
+      },
+      {
+        model: NewsletterSubscriber,
+        as: "subscriber",
+        attributes: ["id", "email", "status", "confirmedAt"],
         required: false,
       },
     ],
@@ -1053,6 +1131,9 @@ module.exports = {
   unsubscribeTokenFor,
   buildUnsubscribeUrl,
   variablesFor,
+  variablesForRecipient,
+  unsubscribeUrlForRecipient,
+  markExcluded,
   whatsappAudience,
   whatsappManualCsv,
   whatsappManualList,

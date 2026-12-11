@@ -5,6 +5,7 @@ import { MobileMenuProvider } from "@/components/layout/MobileMenuProvider";
 import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { CookieConsentBanner } from "@/components/legal/CookieConsentBanner";
 import { CatalogLiveSync } from "@/components/store/CatalogLiveSync";
+import { InstallProvider } from "@/components/pwa/InstallProvider";
 import { CartProvider } from "@/context/cart-context";
 
 // Layout del grupo (store): navbar superior en escritorio + barra inferior y
@@ -14,20 +15,22 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
   return (
     <CartProvider>
       <MobileMenuProvider>
-        <div className="flex min-h-dvh flex-col bg-background">
-          <CatalogLiveSync />
-          <Navbar />
-          <main className="flex-1">{children}</main>
-          <Footer />
-          {/* Espacio para que la barra flotante no tape el final del footer. */}
-          <div
-            aria-hidden="true"
-            className="h-[var(--mobile-tabbar-offset)] md:hidden"
-          />
-          <MobileTabBar />
-          <MobileMenu />
-          <CookieConsentBanner />
-        </div>
+        <InstallProvider>
+          <div className="flex min-h-dvh flex-col bg-background">
+            <CatalogLiveSync />
+            <Navbar />
+            <main className="flex-1">{children}</main>
+            <Footer />
+            {/* Espacio para que la barra flotante no tape el final del footer. */}
+            <div
+              aria-hidden="true"
+              className="h-[var(--mobile-tabbar-offset)] md:hidden"
+            />
+            <MobileTabBar />
+            <MobileMenu />
+            <CookieConsentBanner />
+          </div>
+        </InstallProvider>
       </MobileMenuProvider>
     </CartProvider>
   );

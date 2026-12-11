@@ -29,6 +29,9 @@ const {
 const {
   ensureCampaignSchema,
 } = require("../DataBase/ensureCampaignSchema.js");
+const {
+  ensureNewsletterSchema,
+} = require("../DataBase/ensureNewsletterSchema.js");
 const { renderTemplate, escapeHtml } = require("../Services/campaigns/render.js");
 const {
   createState,
@@ -151,6 +154,7 @@ let dbError = null;
 test.before(async () => {
   try {
     await sequelize.authenticate();
+    await ensureNewsletterSchema();
     await ensureCampaignSchema();
   } catch (error) {
     dbError = error;

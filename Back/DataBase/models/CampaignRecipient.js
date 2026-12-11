@@ -29,9 +29,21 @@ const CampaignRecipient = sequelize.define(
     },
     userId: {
       type: DataTypes.UUID,
-      allowNull: false,
+      allowNull: true,
       references: {
         model: "usuarios",
+        key: "id",
+      },
+      onUpdate: "CASCADE",
+      onDelete: "CASCADE",
+    },
+    // Suscriptor del boletin (sin cuenta). Un destinatario tiene userId O
+    // subscriberId, nunca ambos. El email congelado es la clave de envio.
+    subscriberId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      references: {
+        model: "newsletter_subscribers",
         key: "id",
       },
       onUpdate: "CASCADE",
@@ -74,6 +86,11 @@ const CampaignRecipient = sequelize.define(
         unique: true,
         fields: ["campaignId", "userId"],
         name: "campaign_recipients_campaign_user_key",
+      },
+      {
+        unique: true,
+        fields: ["campaignId", "subscriberId"],
+        name: "campaign_recipients_campaign_subscriber_key",
       },
       {
         fields: ["campaignId", "status"],

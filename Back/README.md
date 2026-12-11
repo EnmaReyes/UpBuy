@@ -149,6 +149,10 @@ Reglas clave (detalle en [`docs/ESTADOS.md`](docs/ESTADOS.md)):
 | GET | `/api/categories` | Categorías activas |
 | GET | `/api/catalog/version` | `{ updatedAt }` de la última mutación del catálogo (auto-refresco de la tienda; `Cache-Control: no-store`) |
 | GET | `/api/orders/:id/tracking?phone=&email=` | Tracking sin sesión |
+| POST | `/api/newsletter` | Alta al boletín con consentimiento explícito; guarda la solicitud en `pending` y envía el enlace de confirmación (doble opt-in) |
+| GET | `/api/newsletter/confirm?token=` | Confirma la suscripción (token firmado, 7 días) |
+| GET | `/api/newsletter/unsubscribe?token=` | Baja idempotente (token sin expiración) |
+| POST | `/api/contacto` | Formulario de contacto; guarda el mensaje y envía correos por Gmail |
 | POST | `/api/webhooks/wompi` | Firma de Wompi |
 | POST | `/api/webhooks/venndelo` | Firma HMAC de Venndelo |
 | POST | `/api/webhooks/mastershop` | Estado/tracking (sin firma: se reconsulta la API) |
@@ -279,6 +283,8 @@ sale en respuestas ni en logs.
 | POST | `/api/admin/campaigns` | Crea la campaña con `{ subject, body, segment }`; calcula destinatarios. Exige `campaigns.send` + **step-up** |
 | POST | `/api/admin/campaigns/:id/send` | Envía UN lote de 25; responde `{ sent, failed, remaining, errors, dailyLimitReached, done }`. Reintentable sin duplicar |
 | GET | `/api/admin/campaigns` · `/api/admin/campaigns/:id` | Historial y detalle por destinatario |
+| GET | `/api/admin/newsletter/subscribers` | Listado paginado de suscriptores (`status`, `q`, `limit`, `offset`) + conteos por estado |
+| GET | `/api/admin/newsletter/subscribers/export.csv` | Exportación CSV con los mismos filtros |
 | GET | `/api/public/campaigns/unsubscribe?token=` | Baja sin sesión (token JWT firmado por usuario); responde una página HTML simple de confirmación |
 | GET | `/api/admin/whatsapp/status` | `{ configured, apiVersion, templateMarketing, templateLang, dailyLimit, sentToday }` — nunca tokens |
 | POST | `/api/admin/whatsapp/test` | Prueba de plantilla SOLO al teléfono del propio admin (exige teléfono válido en su cuenta) |
@@ -291,22 +297,30 @@ sale en respuestas ni en logs.
 
 Reglas de envío:
 
-- **Consentimiento**: solo `marketingOptIn = true` y `unsubscribedAt = null`;
-  se excluyen admins/staff (`role != customer`), correos rebotados
-  (`emailBouncedAt`) y cuentas desactivadas. El consentimiento se revalida por
-  destinatario en cada lote: una baja surte efecto aunque la campaña ya exista.
-- **Segmentos**: `todos`, `compradores` (con pedidos) y `sin_compras`.
-- **Idempotencia**: `campaign_recipients` es único por `(campaignId, userId)`;
-  el lote reclama filas `pending` con `FOR UPDATE SKIP LOCKED` y las filas
-  `claimed` de hace más de 10 minutos vuelven a `pending` (crash recovery).
+- **Consentimiento**: usuarios con `marketingOptIn = true` y
+  `unsubscribedAt = null` (se excluyen admins/staff, correos rebotados y
+  cuentas desactivadas) **y** suscriptores del boletín con `status = active`.
+  El consentimiento se revalida por destinatario en cada lote: una baja surte
+  efecto aunque la campaña ya exista.
+- **Segmentos**: `todos` (usuarios + boletín), `compradores` (solo usuarios con
+  pedidos), `sin_compras` (usuarios sin pedidos + boletín) y `newsletter`
+  (solo suscriptores confirmados). La audiencia se deduplica por correo: si el
+  mismo buzón está en usuario y boletín, gana el usuario.
+- **Idempotencia**: `campaign_recipients` es único por `(campaignId, userId)` y
+  por `(campaignId, subscriberId)`; el lote reclama filas `pending` con
+  `FOR UPDATE SKIP LOCKED` y las filas `claimed` de hace más de 10 minutos
+  vuelven a `pending` (crash recovery).
 - **Lotes**: máx. 25 por petición; el cron `/api/cron/campaigns` (Bearer
   `CRON_SECRET`) continúa las campañas con pendientes. El techo diario global
   es `CAMPAIGN_DAILY_LIMIT` (400 por defecto, por debajo de la cuota de Gmail).
 - **Plantillas**: variables `{{nombre}}`, `{{ultimoPedido}}` y `{{ciudad}}`,
   renderizadas en el servidor y SIEMPRE escapadas. El correo va
   `multipart/alternative` (texto plano + HTML simple con enlace de baja).
-- **Baja**: el token de baja no expira; darse de baja apaga `marketingOptIn`
-  y fija `unsubscribedAt`. Es idempotente.
+- **Baja**: el token de baja de usuarios no expira y apaga `marketingOptIn` +
+  fija `unsubscribedAt`. Los suscriptores del boletín usan su propio token y
+  su propia página de baja (`/api/newsletter/unsubscribe`). Ambas son
+  idempotentes y se sincronizan por correo: la baja de un canal apaga el otro
+  registro del mismo buzón.
 - **WhatsApp (ADM-8)**: consentimiento INDEPENDIENTE por canal
   (`whatsappOptIn`, `whatsappUnsubscribedAt`); el opt-in de email no se
   hereda. Difusión SOLO con plantilla aprobada por Meta
@@ -321,6 +335,25 @@ Reglas de envío:
 
 Esquema y migración: `npm run db:migrate:campaigns` (también corre al arrancar
 la API junto a los demás `ensure*`).
+
+#### Boletín de la portada (newsletter)
+
+Los suscriptores viven en `newsletter_subscribers` (`ensureNewsletterSchema`,
+`npm run db:migrate:newsletter`) y son independientes de `usuarios`: cualquier
+persona puede suscribirse sin crear cuenta. El alta es **doble opt-in**:
+
+1. `POST /api/newsletter` valida correo + consentimiento y crea la fila
+   `pending` con fecha, IP, user-agent y origen.
+2. Se envía un enlace firmado (`purpose: newsletter_confirm`, 7 días) a
+   `GET /api/newsletter/confirm`; solo ahí pasa a `active`.
+3. Cada correo incluye una baja (`purpose: newsletter_unsub`, sin expiración)
+   que deja la fila en `unsubscribed`. Es idempotente.
+
+El envío usa el correo transaccional de `GOOGLE_MAIL_REFRESH_TOKEN` (el mismo
+del formulario de contacto); no requiere `GMAIL_TOKEN_ENCRYPTION_KEY` ni el
+OAuth por administrador. Sin esas credenciales el endpoint responde 503 y no
+simula la suscripción. Las campañas de difusión todavía no incluyen este
+segmento: esa integración es la siguiente fase.
 
 #### Perfil y resumen del panel (ADM-1)
 

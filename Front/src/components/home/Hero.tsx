@@ -2,12 +2,10 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowUpRight } from "lucide-react";
 import { motion } from "motion/react";
 import GlitchText from "@/components/GlitchText";
-import { SafeImage } from "@/components/shared/SafeImage";
+import { HeroHighlights } from "@/components/home/HeroHighlights";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
-import { formatPrice } from "@/lib/format";
 import type { ProductCardData } from "@/types/catalog";
 
 type HeroProps = {
@@ -18,10 +16,6 @@ type HeroProps = {
 // La imagen es un marcador preparado para la fotografía comercial real.
 export function Hero({ featured }: HeroProps) {
   const shouldReduceMotion = usePrefersReducedMotion();
-  // El detalle resuelve por slug o SKU. Sin ninguno de los dos, el enlace cae
-  // al catalogo en vez de construir /producto/null.
-  const featuredKey = featured ? (featured.slug ?? featured.sku) : null;
-  const featuredHref = featuredKey ? `/producto/${featuredKey}` : "/productos";
 
   const container = {
     hidden: {},
@@ -128,43 +122,10 @@ export function Hero({ featured }: HeroProps) {
               style={{ objectPosition: "50% 45%" }}
             />
 
-            {/* Producto destacado superpuesto, como en la referencia editorial.
-                Si la portada no tiene productos, la imagen editorial queda sola. */}
-            {featured ? (
-              <Link
-                href={featuredHref}
-                className="absolute inset-x-4 bottom-4 flex items-center gap-4 rounded-xl bg-cream/95 p-3 pr-5 text-carbon transition-colors hover:bg-cream sm:inset-x-6 sm:bottom-6"
-              >
-                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-white">
-                  <SafeImage
-                    src={featured.image}
-                    alt=""
-                    eager
-                    className="absolute inset-0 h-full w-full object-contain p-1"
-                    fallback={
-                      <span className="absolute inset-0 flex items-center justify-center text-[8px] font-semibold tracking-[0.14em] text-coffee-deep uppercase">
-                        Foto
-                      </span>
-                    }
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-semibold tracking-[0.2em] text-coffee-deep uppercase">
-                    Producto destacado
-                  </p>
-                  <p className="mt-1 truncate font-heading text-base font-semibold">
-                    {featured.name}
-                  </p>
-                  <p className="text-sm font-semibold [font-variant-numeric:tabular-nums]">
-                    {formatPrice(featured.price)}
-                  </p>
-                </div>
-                <ArrowUpRight
-                  className="h-5 w-5 shrink-0 text-coffee-deep"
-                  aria-hidden="true"
-                />
-              </Link>
-            ) : null}
+            {/* Carrusel inferior: producto destacado y boton de instalacion.
+                Si la portada no tiene productos y la app no es instalable, no
+                se muestra nada. */}
+            <HeroHighlights featured={featured} />
           </div>
         </motion.div>
       </div>

@@ -50,6 +50,10 @@ Recomendadas / según servicio:
   `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_TEMPLATE_MARKETING` (plantilla
   Meta aprobada con `{{1}}` = texto renderizado) y `CAMPAIGN_DAILY_LIMIT`.
   Sin ellas el panel usa el modo manual (wa.me).
+- Boletín de la portada: `GOOGLE_MAIL_CLIENT_ID`, `GOOGLE_MAIL_CLIENT_SECRET`,
+  `GOOGLE_MAIL_REFRESH_TOKEN`, `GOOGLE_MAIL_FROM` y `BACKEND_URL` (el enlace
+  de confirmación apunta a la API). **No** necesita
+  `GMAIL_TOKEN_ENCRYPTION_KEY`: es correo transaccional, no OAuth de campañas.
 
 Las plantillas completas están en `Back/.env.example`. El archivo `.env.local`
 **no** se sube a git y no se usa en Vercel.

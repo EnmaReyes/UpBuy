@@ -32,6 +32,13 @@ export default function AdminDifusionPage() {
             href="/admin/difusion/email"
           >
             Ir a Email
+          </Link>{" "}
+          ·{" "}
+          <Link
+            className="font-semibold text-terracotta underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+            href="/admin/difusion/boletin"
+          >
+            Suscriptores del boletín
           </Link>
         </p>
       </header>

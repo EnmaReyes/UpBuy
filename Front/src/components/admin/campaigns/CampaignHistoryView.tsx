@@ -7,7 +7,12 @@ import EmptyState from "@/components/kokonutui/empty-state";
 import InlineAlert from "@/components/kokonutui/inline-alert";
 import { listCampaigns } from "@/services/admin/campaigns";
 import { ApiError } from "@/services/api/client";
-import { CAMPAIGN_STATUS_LABELS, type CampaignListResponse } from "@/types/admin";
+import {
+  CAMPAIGN_SEGMENT_LABELS,
+  CAMPAIGN_STATUS_LABELS,
+  type CampaignListResponse,
+  type CampaignSegment,
+} from "@/types/admin";
 
 // Historial de campañas de difusión (ADM-7).
 
@@ -111,7 +116,11 @@ export function CampaignHistoryView() {
             {data.campaigns.map((campaign) => (
               <tr className="border-b border-border/60 last:border-0" key={campaign.id}>
                 <td className="px-3 py-3 font-medium">{campaign.subject}</td>
-                <td className="px-3 py-3 text-coffee-deep">{campaign.segment}</td>
+                <td className="px-3 py-3 text-coffee-deep">
+                  {CAMPAIGN_SEGMENT_LABELS[
+                    campaign.segment as CampaignSegment
+                  ] ?? campaign.segment}
+                </td>
                 <td className="px-3 py-3">
                   <span className="rounded-full bg-muted px-2.5 py-1 text-[12px] font-semibold text-coffee-deep">
                     {CAMPAIGN_STATUS_LABELS[campaign.status] ?? campaign.status}

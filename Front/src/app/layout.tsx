@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Manrope } from "next/font/google";
+import { ServiceWorkerRegistrar } from "@/components/pwa/ServiceWorkerRegistrar";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -17,8 +18,19 @@ const manrope = Manrope({
 export const metadata: Metadata = {
   title: "UpBuy",
   description: "E-commerce tienda online de calzados y accesorios de moda.",
+  // El manifiesto lo aporta `src/app/manifest.ts` (Next añade su `<link>`).
+  // iOS no lo usa del todo: necesita `apple-touch-icon` y `appleWebApp`.
+  applicationName: "UPBUY",
+  appleWebApp: {
+    capable: true,
+    title: "UPBUY",
+    // Contenido a sangre bajo la barra de estado; el diseno ya reserva el
+    // area segura con `env(safe-area-inset-top)` en las cabeceras.
+    statusBarStyle: "black-translucent",
+  },
   icons: {
     icon: "/icon/LogoTerracota.ico",
+    apple: "/icons/apple-touch-icon.png",
   },
   // iOS convierte teléfonos/correos en enlaces automáticamente; eso cambia el
   // DOM antes de hidratar y provoca mismatches en la página de contacto.
@@ -64,6 +76,7 @@ export default function RootLayout({
         </noscript>
       </head>
       <body className="antialiased font-sans" suppressHydrationWarning>
+        <ServiceWorkerRegistrar />
         {children}
       </body>
     </html>

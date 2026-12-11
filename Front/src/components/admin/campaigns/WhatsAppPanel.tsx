@@ -44,6 +44,11 @@ import {
 
 const VARIABLES = ["{{nombre}}", "{{ultimoPedido}}", "{{ciudad}}"] as const;
 
+// El boletín no tiene teléfonos: ese segmento solo aplica al canal email.
+const WHATSAPP_SEGMENTS = (
+  Object.keys(CAMPAIGN_SEGMENT_LABELS) as CampaignSegment[]
+).filter((option) => option !== "newsletter");
+
 const FIELD_CLASS =
   "w-full rounded-lg border border-border bg-card px-3 text-sm text-carbon placeholder:text-coffee focus-visible:border-terracotta focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
@@ -319,7 +324,7 @@ export function WhatsAppPanel({ status }: { status: WhatsappStatus }) {
             </p>
           </div>
           <div role="group" aria-label="Segmento de audiencia" className="flex flex-wrap gap-2">
-            {(Object.keys(CAMPAIGN_SEGMENT_LABELS) as CampaignSegment[]).map((option) => (
+            {WHATSAPP_SEGMENTS.map((option) => (
               <button
                 aria-pressed={segment === option}
                 className={

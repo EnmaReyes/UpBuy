@@ -126,6 +126,15 @@ const contactoLimiter = crearLimite({
     "Has enviado demasiados mensajes de contacto. Espera una hora antes de volver a intentarlo.",
 });
 
+// Altas al boletin: mismo criterio que contacto. El servicio ademas evita
+// reenviar confirmaciones al mismo correo dentro de una ventana corta.
+const newsletterLimiter = crearLimite({
+  windowMs: HOUR,
+  limit: 5,
+  message:
+    "Has intentado suscribirte demasiadas veces. Espera una hora antes de volver a intentarlo.",
+});
+
 module.exports = {
   globalLimiter,
   authLimiter,
@@ -137,6 +146,7 @@ module.exports = {
   importLimiter,
   campaignLimiter,
   contactoLimiter,
+  newsletterLimiter,
   porUsuarioOIp,
   crearLimite,
 };

@@ -22,6 +22,7 @@
     "db:backfill-slugs": "node scripts/backfillProductSlugs.js",
     "db:migrate:admin": "node scripts/migrateAdminSecurity.js",
     "db:migrate:campaigns": "node scripts/migrateCampaignSchema.js",
+    "db:migrate:newsletter": "node scripts/migrateNewsletter.js",
     "db:migrate:indexes": "node scripts/migratePanelIndexes.js",
     "db:grant-admin": "node scripts/grantAdmin.js",
     "db:deactivate-dormant-suppliers": "node scripts/deactivateDormantSuppliers.js",

@@ -28,6 +28,23 @@ const nextConfig: NextConfig = {
   },
   outputFileTracingRoot: __dirname,
   allowedDevOrigins: DEV_TUNNEL_ORIGINS,
+  // El service worker nunca se cachea: el navegador debe recibir siempre la
+  // ultima version para poder actualizar la PWA. El resto de `public/` sigue su
+  // cache normal.
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          {
+            key: "Content-Type",
+            value: "application/javascript; charset=utf-8",
+          },
+        ],
+      },
+    ];
+  },
   // Imagenes de producto. Dropi entrega las fotos desde su CDN de CloudFront;
   // se declaran aqui para que `next/image` pueda optimizarlas. El dominio es
   // fijo (no cambia por pais ni por producto).

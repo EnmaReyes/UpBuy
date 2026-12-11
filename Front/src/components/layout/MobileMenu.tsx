@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Info, LayoutGrid, Mail, Search, X } from "lucide-react";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { NotificationButton } from "@/components/layout/NotificationButton";
+import { InstallAppRow } from "@/components/pwa/InstallAppRow";
 import { useMobileMenu } from "@/components/layout/MobileMenuProvider";
 import {
   CATEGORIES_HREF,
@@ -151,6 +152,7 @@ export function MobileMenu() {
                 onClick={close}
               />
               <NotificationButton variant="row" onNavigate={close} />
+              <InstallAppRow onNavigate={close} />
               <MenuRow
                 href="/nosotros"
                 label="Nosotros"

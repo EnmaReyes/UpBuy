@@ -7,9 +7,14 @@
 // Agrega:
 //   campaigns            -> campanas de difusion (email).
 //   campaign_recipients  -> destinatarios con idempotencia unica
-//                           (campaignId + userId).
+//                           (campaignId + userId) y (campaignId + subscriberId).
 //   usuarios             -> marketingOptIn, marketingOptInAt, unsubscribedAt,
 //                           emailBouncedAt (consentimiento de difusion).
+//
+// Desde la fase 2, un destinatario puede ser un usuario O un suscriptor del
+// boletin: `userId` deja de ser NOT NULL y se agrega `subscriberId` con su
+// indice unico parcial. La FK a newsletter_subscribers se agrega solo si la
+// tabla existe (ensureNewsletterSchema corre antes en el arranque).
 
 const { sequelize } = require("./db.js");
 
@@ -46,7 +51,24 @@ const getSchemaState = async (transaction) => {
                                                              AS "hasWhatsappUnsubscribedAt",
         EXISTS (SELECT 1 FROM information_schema.columns
                  WHERE table_schema = 'public' AND table_name = 'campaign_recipients'
-                   AND column_name = 'phone')               AS "hasRecipientPhone"`,
+                   AND column_name = 'phone')               AS "hasRecipientPhone",
+        EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = 'campaign_recipients'
+                   AND column_name = 'subscriberId')        AS "hasRecipientSubscriber",
+        EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = 'campaign_recipients'
+                   AND column_name = 'userId'
+                   AND is_nullable = 'YES')                 AS "hasUserIdNullable",
+        EXISTS (SELECT 1 FROM pg_indexes
+                 WHERE schemaname = 'public'
+                   AND tablename = 'campaign_recipients'
+                   AND indexname = 'campaign_recipients_campaign_subscriber_key')
+                                                            AS "hasSubscriberKey",
+        to_regclass('public.newsletter_subscribers') IS NOT NULL
+                                                            AS "hasNewsletterTable",
+        EXISTS (SELECT 1 FROM pg_constraint
+                 WHERE conname = 'campaign_recipients_subscriber_fk')
+                                                            AS "hasSubscriberFk"`,
     { transaction },
   );
 
@@ -67,7 +89,11 @@ const needsMigration = (state) => {
     !state.hasWhatsappOptIn ||
     !state.hasWhatsappOptInAt ||
     !state.hasWhatsappUnsubscribedAt ||
-    !state.hasRecipientPhone
+    !state.hasRecipientPhone ||
+    !state.hasRecipientSubscriber ||
+    !state.hasUserIdNullable ||
+    !state.hasSubscriberKey ||
+    (state.hasNewsletterTable && !state.hasSubscriberFk)
   );
 };
 
@@ -194,8 +220,9 @@ const applySchema = async (transaction) => {
         id UUID PRIMARY KEY,
         "campaignId" UUID NOT NULL REFERENCES campaigns(id)
                         ON UPDATE CASCADE ON DELETE CASCADE,
-        "userId" UUID NOT NULL REFERENCES usuarios(id)
+        "userId" UUID REFERENCES usuarios(id)
                    ON UPDATE CASCADE ON DELETE CASCADE,
+        "subscriberId" UUID,
         email VARCHAR(255) NOT NULL,
         phone VARCHAR(30),
         status VARCHAR(20) NOT NULL DEFAULT 'pending',
@@ -213,9 +240,49 @@ const applySchema = async (transaction) => {
     { transaction },
   );
 
+  // Fase 2 (boletin): un destinatario puede ser un suscriptor sin cuenta.
+  await sequelize.query(
+    `ALTER TABLE campaign_recipients
+       ADD COLUMN IF NOT EXISTS "subscriberId" UUID`,
+    { transaction },
+  );
+
+  await sequelize.query(
+    `ALTER TABLE campaign_recipients
+       ALTER COLUMN "userId" DROP NOT NULL`,
+    { transaction },
+  );
+
+  await sequelize.query(
+    `DO $$
+     BEGIN
+       IF to_regclass('public.newsletter_subscribers') IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM pg_constraint
+             WHERE conname = 'campaign_recipients_subscriber_fk'
+          )
+       THEN
+         ALTER TABLE campaign_recipients
+           ADD CONSTRAINT campaign_recipients_subscriber_fk
+           FOREIGN KEY ("subscriberId") REFERENCES newsletter_subscribers(id)
+           ON UPDATE CASCADE ON DELETE CASCADE;
+       END IF;
+     END $$`,
+    { transaction },
+  );
+
   await sequelize.query(
     `CREATE UNIQUE INDEX IF NOT EXISTS campaign_recipients_campaign_user_key
         ON campaign_recipients ("campaignId", "userId")`,
+    { transaction },
+  );
+
+  // Idempotencia por suscriptor: el indice es parcial porque la mayoria de
+  // filas de email son usuarios y tienen subscriberId NULL.
+  await sequelize.query(
+    `CREATE UNIQUE INDEX IF NOT EXISTS campaign_recipients_campaign_subscriber_key
+        ON campaign_recipients ("campaignId", "subscriberId")
+      WHERE "subscriberId" IS NOT NULL`,
     { transaction },
   );
 

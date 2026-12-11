@@ -673,8 +673,8 @@ elegido (respaldo ante un fallback inesperado).
 | Banners | ❌ Eliminado | La Home usa contenido propio |
 | Campañas email (v1, banners/bloques) | ❌ Eliminado en el refactor | No aplica (la difusión real es ADM-7, ver fila anterior) |
 | Admin pedidos/usuarios | ✅ | ✅ Pedidos (`/admin/pedidos`); usuarios pendiente |
-| Newsletter (suscripción) | ❌ No existe endpoint | En la Home (FASE 2): el formulario declara la integración pendiente y **no** simula la suscripción ni almacena el correo |
-| Contacto | ❌ No existe endpoint | `/contacto` declara la integración pendiente y no envía ni almacena el formulario |
+| Newsletter (suscripción) | ✅ `POST /newsletter` + `/newsletter/confirm` + `/newsletter/unsubscribe` (doble opt-in) + `/admin/newsletter/subscribers` + `export.csv` | ✅ Home: alta pendiente, confirmación y baja; `/admin/difusion/boletin`: listado, filtros y CSV; las campañas incluyen el segmento «Solo boletín» y deduplican por correo |
+| Contacto | ✅ `POST /contacto` | ✅ `/contacto`: envía al equipo y guarda el mensaje |
 | Productos relacionados | ❌ No hay endpoint dedicado | Se resuelven en el front con `/products?category=<slug>` excluyendo el actual |
 | Dropi API | ⚠️ Modo manual por defecto (API si hay credenciales) | Mostrar estados pendientes de gestión |
 

@@ -206,7 +206,7 @@ export const privacyDocument: LegalDocument = {
           items: [
             "Registro: casilla obligatoria y no premarcada con enlace a esta política y a los términos.",
             "Checkout: aviso visible con enlaces antes de confirmar el pedido.",
-            "Boletín y marketing: casilla propia, separada y no premarcada. La suscripción solo se activa cuando el canal de envío está operativo; mientras tanto, el formulario no almacena tu correo.",
+            "Boletín y marketing: casilla propia, separada y no premarcada. La suscripción se activa solo cuando confirmas el enlace enviado a tu correo; guardamos la fecha, la IP y el origen de esa autorización. Puedes darte de baja desde el enlace de cada correo o escribiendo a upbuy.official@gmail.com.",
             "WhatsApp: la atención del pedido no requiere marketing; las promociones se envían solo con consentimiento.",
           ],
         },

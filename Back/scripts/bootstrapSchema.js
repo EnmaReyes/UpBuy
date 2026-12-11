@@ -16,8 +16,8 @@
 // En Windows PowerShell:
 //   $env:DATABASE_URL="postgresql://..."; node scripts/bootstrapSchema.js
 //
-// Orden: base -> seguridad admin -> catalogo -> dropshipping. Sale con codigo
-// 1 si algo falla.
+// Orden: base -> seguridad admin -> campanas -> boletin -> catalogo ->
+// dropshipping -> mastershop -> venndelo. Sale con codigo 1 si algo falla.
 
 const path = require("path");
 require("dotenv").config();
@@ -31,6 +31,12 @@ const { ensureBaseSchema } = require("../DataBase/ensureBaseSchema.js");
 const {
   ensureAdminSecuritySchema,
 } = require("../DataBase/ensureAdminSecuritySchema.js");
+const {
+  ensureCampaignSchema,
+} = require("../DataBase/ensureCampaignSchema.js");
+const {
+  ensureNewsletterSchema,
+} = require("../DataBase/ensureNewsletterSchema.js");
 const { ensureCatalogSchema } = require("../DataBase/ensureCatalogSchema.js");
 const {
   ensureDropshippingSchema,
@@ -47,6 +53,8 @@ const run = async () => {
 
   const base = await ensureBaseSchema();
   const admin = await ensureAdminSecuritySchema();
+  const newsletter = await ensureNewsletterSchema();
+  const campaigns = await ensureCampaignSchema();
   const catalog = await ensureCatalogSchema();
   const dropshipping = await ensureDropshippingSchema();
   const mastershop = await ensureMastershopSchema();
@@ -55,6 +63,8 @@ const run = async () => {
   const aplicado =
     base.migrated ||
     admin.migrated ||
+    campaigns.migrated ||
+    newsletter.migrated ||
     catalog.migrated ||
     dropshipping.migrated ||
     mastershop.migrated ||

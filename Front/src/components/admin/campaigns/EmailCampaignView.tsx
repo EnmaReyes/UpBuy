@@ -276,8 +276,9 @@ export function EmailCampaignView({
           <div>
             <p className="font-semibold text-sm text-carbon">Audiencia</p>
             <p className="text-[13px] text-coffee-deep">
-              Solo usuarios con consentimiento activo y sin baja. Se excluyen
-              administradores, correos rebotados y cuentas desactivadas.
+              Solo usuarios con consentimiento activo y suscriptores confirmados del
+              boletín. Se excluyen administradores, correos rebotados y cuentas
+              desactivadas.
             </p>
           </div>
           <div role="group" aria-label="Segmento de audiencia" className="flex flex-wrap gap-2">
