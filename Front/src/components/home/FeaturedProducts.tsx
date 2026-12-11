@@ -12,16 +12,16 @@ export function FeaturedProducts({ products }: FeaturedProductsProps) {
   if (products.length === 0) return null;
 
   return (
-    <section className="section-y bg-background">
+    <section className="section-y bg-carbon text-cream">
       <div className="container-page">
         <Reveal>
-          <p className="text-sm font-semibold tracking-[0.25em] text-terracotta-deep uppercase">
+          <p className="text-sm font-semibold tracking-[0.25em] text-terracotta uppercase">
             Selección
           </p>
-          <h2 className="mt-3 font-heading text-[clamp(1.75rem,3.5vw,3rem)] leading-tight font-bold tracking-tight text-carbon">
+          <h2 className="mt-3 font-heading text-[clamp(1.75rem,3.5vw,3rem)] leading-tight font-bold tracking-tight text-cream">
             Productos destacados
           </h2>
-          <p className="mt-3 max-w-2xl text-base text-muted-foreground">
+          <p className="mt-3 max-w-2xl text-base text-cream/70">
             Las piezas que más se mueven con nosotros. Cada diseño se prueba antes de llegar a
             tu closet.
           </p>

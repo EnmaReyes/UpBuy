@@ -73,12 +73,14 @@ export default async function HomePage() {
       <Hero featured={featured[0] ?? null} />
       <BenefitsTicker />
 
+      {categories.length > 0 ? <Categories categories={categories} /> : null}
+
       {hasProducts ? (
         <>
           <FeaturedProducts products={featured} />
           <NewArrivals products={newArrivals} />
-          <BrandBanner />
           <BrandPillars />
+          <BrandBanner />
           <Favorites products={communityFavorites} />
         </>
       ) : (
@@ -89,7 +91,6 @@ export default async function HomePage() {
         </>
       )}
 
-      {categories.length > 0 ? <Categories categories={categories} /> : null}
       <Newsletter />
     </>
   );
@@ -138,25 +139,25 @@ function resolveHomeCategories(
 
 function HomeCatalogState({ unavailable }: { unavailable: boolean }) {
   return (
-    <section className="section-y bg-background">
+    <section className="section-y bg-carbon text-cream">
       <div className="container-page">
-        <div className="mx-auto flex max-w-xl flex-col items-center gap-4 rounded-2xl border border-border bg-card px-6 py-14 text-center">
-          <p className="text-xs font-semibold tracking-[0.25em] text-terracotta-deep uppercase">
+        <div className="mx-auto flex max-w-xl flex-col items-center gap-4 rounded-2xl border border-cream/15 bg-[#141110] px-6 py-14 text-center">
+          <p className="text-xs font-semibold tracking-[0.25em] text-terracotta uppercase">
             Catálogo
           </p>
-          <h2 className="font-heading text-[clamp(1.5rem,3vw,2.25rem)] leading-tight font-bold tracking-tight text-carbon">
+          <h2 className="font-heading text-[clamp(1.5rem,3vw,2.25rem)] leading-tight font-bold tracking-tight text-cream">
             {unavailable
               ? "No pudimos cargar el catálogo"
               : "Todavía no hay productos publicados"}
           </h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">
+          <p className="text-sm leading-relaxed text-cream/70">
             {unavailable
               ? "Estamos teniendo un problema con la tienda. Vuelve a intentarlo en unos minutos."
               : "Estamos preparando la primera colección. Muy pronto vas a encontrar las piezas aquí."}
           </p>
           <Link
             href="/productos"
-            className="mt-2 inline-flex h-11 items-center gap-2 rounded-full bg-carbon px-6 text-sm font-semibold text-cream transition-colors hover:bg-terracotta-deep"
+            className="mt-2 inline-flex h-11 items-center gap-2 rounded-full bg-cream px-6 text-sm font-semibold text-carbon transition-colors hover:bg-terracotta hover:text-cream"
           >
             Ir a la tienda
             <ArrowRight className="h-4 w-4" aria-hidden="true" />

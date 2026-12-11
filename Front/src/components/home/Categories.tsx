@@ -82,7 +82,7 @@ export function Categories({ categories }: CategoriesProps) {
   return (
     <section
       id="encuentra-tu-estilo"
-      className="section-y scroll-mt-24 bg-background"
+      className="scroll-mt-24 bg-background py-10 sm:py-20 lg:py-24"
     >
       <div className="mx-auto w-full max-w-[1120px] px-5 sm:px-8">
         {/* Encabezado: antetitulo + titular a la izquierda, CTA a la derecha. */}
@@ -98,21 +98,21 @@ export function Categories({ categories }: CategoriesProps) {
             <p className="text-xs font-semibold tracking-[0.25em] text-terracotta-deep uppercase">
               Encuentra tu estilo
             </p>
-            <h2 className="font-heading text-[clamp(2rem,5.2vw,3.75rem)] leading-[0.95] font-bold tracking-tight text-carbon uppercase">
+            <h2 className="font-heading text-[clamp(1.75rem,7vw,3.75rem)] leading-[0.95] font-bold tracking-tight text-carbon uppercase">
               Hecho para cada movimiento
             </h2>
           </div>
 
           <Link
             href="/productos"
-            className="inline-flex h-12 shrink-0 items-center justify-center rounded-full border border-carbon/30 px-8 text-xs font-semibold tracking-[0.18em] text-carbon uppercase transition-colors duration-200 hover:border-carbon hover:bg-carbon hover:text-cream focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="hidden h-12 shrink-0 items-center justify-center rounded-full border border-carbon/30 px-8 text-xs font-semibold tracking-[0.18em] text-carbon uppercase transition-colors duration-200 hover:border-carbon hover:bg-carbon hover:text-cream focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:inline-flex"
           >
             Ver todas las categorías
           </Link>
         </motion.div>
 
         {/* Retícula de tarjetas de categoría. */}
-        <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-5">
           {cards.map(({ category, image, position }, index) => (
             <motion.div
               key={category.slug}
@@ -128,7 +128,7 @@ export function Categories({ categories }: CategoriesProps) {
             >
               <Link
                 href={`/productos?categoria=${category.slug}`}
-                className="group relative block h-[clamp(340px,80vw,430px)] overflow-hidden rounded-lg bg-carbon focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-[clamp(340px,46vw,500px)]"
+                className="group relative block h-[clamp(170px,46vw,230px)] overflow-hidden rounded-lg bg-carbon focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-[clamp(340px,46vw,500px)]"
               >
                 {/* Imagen: marcador reservado con el espacio ya ocupado. */}
                 <div className="absolute inset-0 overflow-hidden">
@@ -152,8 +152,8 @@ export function Categories({ categories }: CategoriesProps) {
                     </div>
                   )}
                   {!image && (
-                    <span className="absolute inset-x-0 top-10 flex justify-center">
-                      <span className="rounded-full border border-cream/20 px-4 py-1.5 text-[10px] font-medium tracking-[0.22em] text-cream/50 uppercase">
+                    <span className="absolute inset-x-0 top-4 flex justify-center sm:top-10">
+                      <span className="rounded-full border border-cream/20 px-2.5 py-1 text-[8px] font-medium tracking-[0.18em] text-cream/50 uppercase sm:px-4 sm:py-1.5 sm:text-[10px] sm:tracking-[0.22em]">
                         Fotografía de categoría
                       </span>
                     </span>
@@ -167,14 +167,14 @@ export function Categories({ categories }: CategoriesProps) {
                 />
 
                 {/* Contenido superpuesto. */}
-                <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-3 px-6 pt-20 pb-8 text-center sm:gap-3.5 sm:px-8 sm:pt-24 sm:pb-10">
-                  <h3 className="font-heading text-[clamp(1.5rem,3vw,1.75rem)] leading-tight font-bold tracking-tight text-white uppercase">
+                <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-2 px-3 pt-12 pb-3 text-center sm:gap-3.5 sm:px-8 sm:pt-24 sm:pb-10">
+                  <h3 className="font-heading text-[clamp(1.05rem,3.4vw,1.75rem)] leading-tight font-bold tracking-tight text-white uppercase">
                     {category.name}
                   </h3>
-                  <p className="max-w-md text-sm leading-relaxed font-light text-white/85 sm:text-[0.95rem]">
+                  <p className="line-clamp-2 max-w-md text-[11px] leading-snug font-light text-white/85 sm:text-[0.95rem] sm:leading-relaxed">
                     {category.description ?? "Explora la selección."}
                   </p>
-                  <span className="mt-2 inline-flex h-11 items-center justify-center rounded-full bg-white px-8 text-xs font-semibold tracking-[0.12em] text-carbon uppercase transition-colors duration-200 group-hover:bg-cream">
+                  <span className="mt-2 hidden h-11 items-center justify-center rounded-full bg-white px-8 text-xs font-semibold tracking-[0.12em] text-carbon uppercase transition-colors duration-200 group-hover:bg-cream sm:inline-flex">
                     Explorar
                   </span>
                 </div>

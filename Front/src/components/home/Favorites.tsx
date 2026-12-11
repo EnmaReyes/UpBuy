@@ -14,26 +14,26 @@ export function Favorites({ products }: FavoritesProps) {
   if (products.length === 0) return null;
 
   return (
-    <section className="section-y bg-background">
+    <section className="section-y bg-carbon text-cream">
       <div className="container-page">
         <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
           <Reveal className="lg:col-span-8">
-            <p className="text-xs font-semibold tracking-[0.25em] text-terracotta-deep uppercase">
+            <p className="text-xs font-semibold tracking-[0.25em] text-terracotta uppercase">
               Los favoritos de la comunidad
             </p>
-            <h2 className="mt-3 max-w-2xl font-heading text-[clamp(1.75rem,3.5vw,3rem)] leading-tight font-bold tracking-tight text-carbon">
+            <h2 className="mt-3 max-w-2xl font-heading text-[clamp(1.75rem,3.5vw,3rem)] leading-tight font-bold tracking-tight text-cream">
               Las piezas que más se repiten
             </h2>
           </Reveal>
 
           <Reveal className="lg:col-span-4" delay={0.08}>
-            <p className="text-sm leading-relaxed text-muted-foreground">
+            <p className="text-sm leading-relaxed text-cream/70">
               Las que se agotan, las que vuelven y las que todos preguntan. Una
               selección que se mueve con nuestra gente.
             </p>
             <Link
               href="/productos?mas_vendidos=1"
-              className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-carbon transition-colors hover:text-terracotta-deep"
+              className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-cream transition-colors hover:text-terracotta"
             >
               Ver todos los productos
               <ArrowRight className="h-4 w-4" aria-hidden="true" />

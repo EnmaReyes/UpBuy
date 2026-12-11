@@ -149,7 +149,7 @@ Evitar: diseño genérico de plantilla, exceso de tarjetas redondeadas, sombras 
 ## 8. Componentes clave por sección
 
 - **Layout**: Navbar (transparente→sólido al scroll), Footer, MobileMenu (drawer).
-- **Home**: Hero (GlitchText), BenefitsTicker, FeaturedProducts, NewArrivals, BrandBanner, Categories, BrandPillars, Newsletter.
+- **Home**: Hero (GlitchText), BenefitsTicker, Categories, FeaturedProducts, NewArrivals, BrandPillars, BrandBanner, Favorites, Newsletter.
 - **Products**: ProductCard, ProductGrid, ProductGallery, VariantSelector, PriceDisplay.
 - **Cart**: CartDrawer, CartItem, CartSummary.
 - **Checkout**: CheckoutForm, OrderSummary, ShippingQuote.
