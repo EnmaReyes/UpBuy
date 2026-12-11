@@ -299,7 +299,7 @@ export function ProductPurchasePanel({ product }: { product: PurchaseProduct }) 
           <button
             type="button"
             disabled
-            className="flex h-12 flex-1 cursor-not-allowed items-center justify-center gap-2 rounded-full bg-carbon/40 px-6 text-sm font-semibold text-cream/80"
+            className="inline-flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-carbon/40 px-6 text-sm font-semibold text-cream/80 sm:w-auto"
           >
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
             {placeholder}

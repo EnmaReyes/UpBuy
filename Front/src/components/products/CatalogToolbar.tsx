@@ -110,7 +110,7 @@ export function CatalogToolbar({
 
         <button
           type="submit"
-          className="inline-flex h-11 flex-1 items-center justify-center rounded-xl bg-carbon px-5 text-sm font-semibold text-cream transition-colors hover:bg-terracotta-deep md:h-10 md:flex-none md:px-3.5 md:text-xs lg:h-11 lg:px-5 lg:text-sm"
+          className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-carbon px-5 text-sm font-semibold text-cream transition-colors hover:bg-terracotta-deep md:h-10 md:w-auto md:flex-none md:px-3.5 md:text-xs lg:h-11 lg:px-5 lg:text-sm"
         >
           Filtrar
         </button>

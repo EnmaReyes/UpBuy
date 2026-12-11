@@ -19,6 +19,8 @@ export type UpdateAdminProductPayload = {
   description?: string | null;
   price?: number;
   compareAtPrice?: number | null;
+  /** Solo para productos propios: en los de proveedor el stock lo mueve la sincronización. */
+  stock?: number;
   destacadas?: boolean;
   categoryIds?: string[];
   promotionVideos?: string[];

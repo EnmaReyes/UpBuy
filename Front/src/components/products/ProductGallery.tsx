@@ -165,7 +165,7 @@ export function ProductGallery({
     <div>
       {/* En movil y tablet el cambio de imagen es un mazo que se arrastra. */}
       {useDeck ? (
-        <div className="lg:hidden">
+        <div className="overflow-hidden lg:hidden">
           <CardStack
             accent="#D35400"
             cards={deckCards}

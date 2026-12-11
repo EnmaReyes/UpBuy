@@ -45,14 +45,16 @@ import type { AdminCategory, AdminProduct } from "@/types/admin";
 import { cn } from "@/lib/utils";
 
 // Ficha de edicion del producto. Se abre en un panel lateral (drawer) y
-// conserva la curva de animacion del resto del panel. El stock y los datos del
-// proveedor son de solo lectura: UPBUY nunca los pisa a mano.
+// conserva la curva de animacion del resto del panel. El precio, el stock y la
+// ficha son de UPBUY (en productos propios); los datos del proveedor son de solo
+// lectura: la sincronizacion los actualiza y UPBUY nunca los pisa a mano.
 
 type FormState = {
   name: string;
   description: string;
   price: string;
   compareAtPrice: string;
+  stock: string;
   featured: boolean;
   categoryIds: string[];
   sizes: string[];
@@ -76,6 +78,7 @@ function initialForm(product: AdminProduct): FormState {
       product.compareAtPrice === null || product.compareAtPrice === undefined
         ? ""
         : String(product.compareAtPrice),
+    stock: String(product.stock ?? 0),
     featured: Boolean(product.destacadas),
     categoryIds: product.categories.map((category) => category.id),
     sizes: product.sizes ?? [],
@@ -147,6 +150,9 @@ export function ProductDrawer({
   useBodyScrollLock(true);
 
   const visible = product.status === "active" && product.active;
+  // El stock de un producto de proveedor lo mueve la sincronización; el backend
+  // responde 422 si se intenta editar, así que aquí solo se muestra.
+  const isSupplierProduct = Boolean(product.supplierProductId);
   const priceValue = Number(form.price);
   const compareAtPriceValue = form.compareAtPrice.trim()
     ? Number(form.compareAtPrice)
@@ -172,6 +178,16 @@ export function ProductDrawer({
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
+
+  // El stock nunca admite negativos: mientras se escribe se recorta a cero.
+  const updateStock = (value: string) => {
+    if (value.trim() === "") {
+      update("stock", "");
+      return;
+    }
+    const parsed = Number(value);
+    update("stock", !Number.isFinite(parsed) || parsed < 0 ? "0" : value);
+  };
 
   const toggleCategory = (id: string) =>
     setForm((current) => ({
@@ -322,6 +338,22 @@ export function ProductDrawer({
       }
     }
 
+    // El stock solo se edita en productos propios; en los de proveedor lo mueve
+    // la sincronización y el backend rechazaría el cambio.
+    let stock: number | undefined;
+    if (!isSupplierProduct) {
+      const parsedStock = Number(form.stock);
+      if (
+        !form.stock.trim() ||
+        !Number.isFinite(parsedStock) ||
+        parsedStock < 0
+      ) {
+        setError("El stock debe ser un número entero mayor o igual a cero.");
+        return;
+      }
+      stock = Math.trunc(parsedStock);
+    }
+
     await run(async () => {
       let updated = await updateAdminProduct(product.id, {
         name,
@@ -329,6 +361,7 @@ export function ProductDrawer({
         price: Math.round(priceValue),
         compareAtPrice:
           compareAtPrice === null ? null : Math.round(compareAtPrice),
+        stock,
         destacadas: form.featured,
         categoryIds: form.categoryIds,
         sizes: form.sizes,
@@ -533,6 +566,29 @@ export function ProductDrawer({
                     </span>
                     {discountValue > 0 ? ` (${discountValue}% de descuento)` : ""}
                   </p>
+
+                  {!isSupplierProduct ? (
+                    <div>
+                      <label htmlFor="product-stock" className={labelClass}>
+                        Stock
+                      </label>
+                      <input
+                        id="product-stock"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        step={1}
+                        value={form.stock}
+                        onChange={(event) => updateStock(event.target.value)}
+                        disabled={!canWrite || locked}
+                        className={`${fieldClass} mt-1 tabular-nums`}
+                      />
+                      <p className="mt-1 text-[11px] text-coffee-deep">
+                        Unidades disponibles. Ajústalo cuando quieras; al llegar
+                        a cero la tienda lo marca como agotado.
+                      </p>
+                    </div>
+                  ) : null}
                 </section>
 
                 <section
@@ -573,14 +629,16 @@ export function ProductDrawer({
                         {margin === null ? "—" : `${margin.toFixed(1)}%`}
                       </dd>
                     </div>
-                    <div>
-                      <dt className="text-[11px] text-coffee-deep uppercase">
-                        Stock
-                      </dt>
-                      <dd className="font-semibold text-carbon tabular-nums">
-                        {product.stock}
-                      </dd>
-                    </div>
+                    {isSupplierProduct ? (
+                      <div>
+                        <dt className="text-[11px] text-coffee-deep uppercase">
+                          Stock
+                        </dt>
+                        <dd className="font-semibold text-carbon tabular-nums">
+                          {product.stock}
+                        </dd>
+                      </div>
+                    ) : null}
                   </dl>
                   {product.providerSku || product.sourceUrl ? (
                     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-coffee-deep">
@@ -607,7 +665,7 @@ export function ProductDrawer({
                   <p className="mt-2 text-[11px] leading-relaxed text-coffee-deep">
                     {product.supplierProductId
                       ? "El stock y los datos del proveedor solo los actualiza la sincronización. No se editan desde UPBUY."
-                      : "Producto propio: el stock se administra desde el inventario."}
+                      : "Producto propio: puedes ajustar el stock manualmente desde esta ficha."}
                   </p>
                 </section>
 
