@@ -1,8 +1,8 @@
 import type { LegalDocument } from "./types";
 
 // Contenido de la Política de Cookies y del panel de preferencias.
-// La tabla refleja lo que el sitio usa HOY: no se inventan cookies de
-// analítica ni de marketing mientras no estén instaladas.
+// La tabla refleja lo que el sitio usa HOY: la única tecnología no necesaria
+// es el píxel de Meta (marketing), que solo se carga con consentimiento.
 
 export const cookiesDocument: LegalDocument = {
   id: "cookies",
@@ -10,11 +10,11 @@ export const cookiesDocument: LegalDocument = {
   title: "Política de Cookies y Preferencias",
   description:
     "Qué cookies y almacenamiento local usa UPBUY, para qué sirven y cómo aceptar, rechazar o cambiar tus preferencias en cualquier momento.",
-  updatedAt: "2026-11-17",
-  updatedLabel: "17 de noviembre de 2026",
+  updatedAt: "2026-12-12",
+  updatedLabel: "12 de diciembre de 2026",
   intro: [
     "Las cookies y el almacenamiento local permiten que la tienda recuerde tu sesión, tu carrito y tus decisiones. Aquí explicamos cada uso con honestidad.",
-    "Hoy UPBUY solo utiliza tecnologías estrictamente necesarias. Las categorías de preferencias, analítica y marketing están disponibles en el panel, pero no tienen cookies activas. Los SDK de Google y Facebook del inicio de sesión social se cargan solo cuando interactúas con esos botones.",
+    "Las categorías de preferencias, analítica y marketing están disponibles en el panel. Hoy solo el píxel de Meta (Facebook) de la categoría marketing se carga, y lo hace únicamente cuando lo autorizas; las de preferencias y analítica no tienen cookies activas. Los SDK de Google y Facebook del inicio de sesión social se cargan solo cuando interactúas con esos botones.",
   ],
   sections: [
     {
@@ -67,7 +67,7 @@ export const cookiesDocument: LegalDocument = {
               "Marketing",
               "Medir campañas y mostrar publicidad relacionada en otros sitios.",
               "Sí.",
-              "Sin cookies activas.",
+              "Activas solo con tu consentimiento: píxel de Meta (Facebook).",
             ],
           ],
         },
@@ -84,7 +84,7 @@ export const cookiesDocument: LegalDocument = {
       blocks: [
         {
           kind: "paragraph",
-          text: "La siguiente tabla describe los elementos activos en el sitio. No incluimos proveedores de analítica ni de publicidad porque, a la fecha de esta versión, no están instalados.",
+          text: "La siguiente tabla describe los elementos activos en el sitio. No hay proveedores de analítica instalados; el píxel de Meta (marketing) figura aquí porque se activa con tu consentimiento.",
         },
         {
           kind: "table",
@@ -131,11 +131,35 @@ export const cookiesDocument: LegalDocument = {
               "Mientras la página está abierta.",
               "Consentimiento al usar el botón y ejecución del contrato.",
             ],
+            [
+              "_fbp",
+              "Cookie de terceros",
+              "Meta (Facebook)",
+              "Identificar el navegador para medir campañas y relacionar visitas con anuncios. Solo se escribe si autorizas la categoría marketing.",
+              "90 días.",
+              "Consentimiento (categoría marketing).",
+            ],
+            [
+              "_fbc",
+              "Cookie de terceros",
+              "Meta (Facebook)",
+              "Atribuir una compra al anuncio que trajo al visitante cuando llega con el parámetro fbclid. Solo se escribe si autorizas marketing.",
+              "90 días.",
+              "Consentimiento (categoría marketing).",
+            ],
+            [
+              "Script de Meta Pixel (connect.facebook.net/en_US/fbevents.js)",
+              "Script de terceros",
+              "Meta (Facebook)",
+              "Cargar el píxel que registra PageView, ViewContent, AddToCart, InitiateCheckout y Purchase. No se descarga sin la categoría marketing.",
+              "Mientras la página está abierta.",
+              "Consentimiento (categoría marketing).",
+            ],
           ],
         },
         {
           kind: "paragraph",
-          text: "El SDK de Facebook se inicializa con cookie: false, así que no escribe cookies de Facebook antes de que decidas en esta página. El token de acceso se usa solo para autenticar tu cuenta en UPBUY y no se conserva en el navegador.",
+          text: "El SDK de Facebook del inicio de sesión social se inicializa con cookie: false, así que no escribe cookies de Facebook antes de que decidas en esta página. El píxel de Meta es independiente: no se descarga hasta que autorizas la categoría marketing y, si retiras el consentimiento, deja de usarse para personalización.",
         },
         {
           kind: "table",
@@ -152,12 +176,6 @@ export const cookiesDocument: LegalDocument = {
               "Analítica",
               "No se utilizan actualmente.",
               "Medir visitas, páginas y conversiones de forma agregada.",
-              "Requeriría consentimiento.",
-            ],
-            [
-              "Marketing",
-              "No se utilizan actualmente.",
-              "Remarketing, píxeles de campañas y medición publicitaria.",
               "Requeriría consentimiento.",
             ],
           ],
@@ -269,7 +287,7 @@ export const cookiesDocument: LegalDocument = {
         },
         {
           kind: "paragraph",
-          text: "Última actualización: 17 de noviembre de 2026. Versión del aviso: 1.",
+          text: "Última actualización: 12 de diciembre de 2026. Versión del aviso: 2.",
         },
       ],
     },

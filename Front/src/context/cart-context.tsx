@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { trackAddToCart } from "@/lib/meta-pixel";
 
 // Carrito local.
 //
@@ -128,6 +129,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [items, hydrated]);
 
   const add = useCallback((input: AddToCartInput) => {
+    // Meta Pixel: `AddToCart` una vez por accion del usuario (no al recargar
+    // desde localStorage). El helper ignora la llamada sin consentimiento.
+    trackAddToCart({
+      id: input.productId,
+      quantity: input.quantity ?? 1,
+      item_price: input.price,
+      title: input.name,
+    });
+
     setItems((current) => {
       const key = cartKey(input);
       const quantity = clampQuantity(input.quantity ?? 1, input.stock);

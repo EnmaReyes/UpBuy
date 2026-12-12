@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Manrope } from "next/font/google";
 import { ServiceWorkerRegistrar } from "@/components/pwa/ServiceWorkerRegistrar";
+import { MetaPixel } from "@/components/analytics/MetaPixel";
+import { versionedIcon } from "@/lib/pwa-icons";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -30,7 +32,7 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: "/icon/LogoTerracota.ico",
-    apple: "/icons/apple-touch-icon.png",
+    apple: versionedIcon("/icons/apple-touch-icon.png"),
   },
   // iOS convierte teléfonos/correos en enlaces automáticamente; eso cambia el
   // DOM antes de hidratar y provoca mismatches en la página de contacto.
@@ -77,6 +79,9 @@ export default function RootLayout({
       </head>
       <body className="antialiased font-sans" suppressHydrationWarning>
         <ServiceWorkerRegistrar />
+        {/* Pixel de Meta: solo mide si el usuario autoriza la categoria de
+            marketing; el panel /admin queda excluido. */}
+        <MetaPixel />
         {children}
       </body>
     </html>

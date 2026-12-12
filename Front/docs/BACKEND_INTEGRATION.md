@@ -691,7 +691,7 @@ elegido (respaldo ante un fallback inesperado).
 
 ## 5. Variables de entorno del front
 
-Se usan tres. El mercado está fijado en `src/config/market.config.ts`
+Se usan cuatro. El mercado está fijado en `src/config/market.config.ts`
 (Colombia, COP, `es-CO`), así que no hay variables separadas para país/moneda
 hasta que exista un segundo mercado.
 
@@ -699,9 +699,10 @@ hasta que exista un segundo mercado.
 NEXT_PUBLIC_API_URL=http://localhost:3000   # backend (sin barra final)
 NEXT_PUBLIC_GOOGLE_CLIENT_ID=               # Client ID público de GIS
 NEXT_PUBLIC_FACEBOOK_APP_ID=                # App ID público de Meta
+NEXT_PUBLIC_META_PIXEL_ID=                  # Píxel de Meta (solo con consentimiento)
 ```
 
-Las tres se **incrustan en build**: al cambiar la URL del backend o cualquiera
+Las cuatro se **incrustan en build**: al cambiar la URL del backend o cualquiera
 de los IDs hay que volver a desplegar el frontend. Los secretos del backend
 (de Google, Facebook, JWT, etc.) viven solo allí y no se copian a `Front/`.
 

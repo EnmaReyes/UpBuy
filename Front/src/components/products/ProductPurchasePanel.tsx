@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, ShoppingBag } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getColorSwatch } from "@/lib/color-swatches";
+import { trackViewContent } from "@/lib/meta-pixel";
 import {
   cartKey,
   maxQuantityForStock,
@@ -56,6 +57,22 @@ const sameValue = (a: string | null | undefined, b: string | null | undefined) =
 export function ProductPurchasePanel({ product }: { product: PurchaseProduct }) {
   const { items, add, setQuantity, remove } = useCart();
   const router = useRouter();
+  // Meta Pixel: `ViewContent` una sola vez por producto visto.
+  const viewTrackedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (viewTrackedRef.current === product.productId) return;
+
+    viewTrackedRef.current = product.productId;
+    trackViewContent([
+      {
+        id: product.productId,
+        quantity: 1,
+        item_price: product.price,
+        title: product.name,
+      },
+    ]);
+  }, [product.productId, product.price, product.name]);
 
   const sizes = product.combo ? [] : product.sizes;
   const colors = product.combo ? [] : product.colors;

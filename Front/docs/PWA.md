@@ -42,7 +42,13 @@ para dar soporte offline y cachear estáticos.
   invalidar la caché anterior.
 - El registro del service worker solo corre en `NODE_ENV=production`; en
   `next dev` la instalabilidad del manifiesto sigue funcionando.
-- Si se cambia el logo, regenerar `public/icons/*` (mismo tamaño y encuadre).
+- Si se cambia el logo, regenerar `public/icons/*` con estos porcentajes:
+  - `icon-192/512` (`any`): logo al **92 %** sobre fondo transparente.
+  - `icon-maskable-192/512`: logo al **66 %** sobre carbon. El margen es
+    deliberado: Android recorta los iconos maskable con la forma del launcher
+    (círculo/squircle) y un logo más grande se ve incompleto.
+  - `apple-touch-icon` (180): logo al **82 %** sobre carbon (iOS redondea las
+    esquinas).
 
 ## Instalación dentro de la app
 
@@ -64,5 +70,8 @@ para dar soporte offline y cachear estáticos.
   *Installability*. Con `next dev` el service worker no se registra.
 - Producción: abrir la URL en el móvil y usar *Instalar app* / *Añadir a
   pantalla de inicio*. Debe abrir a pantalla completa, sin barra del navegador.
+- Tras cambiar un icono, Android conserva el anterior mientras la app siga
+  instalada: **desinstala y vuelve a instalar**, o borra los datos del sitio en
+  Chrome, para ver el icono nuevo.
 - Offline: instalar, abrir una vez y activar modo avión; debe verse
   `offline.html`.

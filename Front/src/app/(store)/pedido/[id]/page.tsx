@@ -9,6 +9,7 @@ import { formatPrice } from "@/lib/format";
 import { OrderPayment } from "@/components/orders/OrderPayment";
 import { OrderCancel } from "@/components/orders/OrderCancel";
 import { TrackingTimeline } from "@/components/orders/TrackingTimeline";
+import { MetaPurchase } from "@/components/analytics/MetaPurchase";
 import { SafeImage } from "@/components/shared/SafeImage";
 import { safeHttpUrl } from "@/lib/safe-url";
 import {
@@ -57,6 +58,17 @@ export default async function OrderPage({ params }: OrderPageProps) {
 
   return (
     <div className="bg-background">
+      <MetaPurchase
+        orderId={order.id}
+        total={order.total}
+        currency={order.currency}
+        items={order.items.map((item) => ({
+          id: item.productId,
+          quantity: item.quantity,
+          item_price: item.unitPrice,
+          title: item.title,
+        }))}
+      />
       <section className="bg-carbon pt-[calc(1.5rem+env(safe-area-inset-top))] pb-14 text-cream md:pt-32">
         <div className="container-page">
           <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.25em] text-terracotta uppercase">

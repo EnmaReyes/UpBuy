@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MapPin, ShoppingBag } from "lucide-react";
 import { useCart } from "@/context/cart-context";
 import { createOrder } from "@/services/orders";
 import { ApiError } from "@/services/api/client";
+import { trackInitiateCheckout } from "@/lib/meta-pixel";
 import { formatPrice } from "@/lib/format";
 import {
   SHIPPING_FREE_THRESHOLD,
@@ -48,6 +49,22 @@ export function CheckoutClient({
   const [error, setError] = useState<string | null>(null);
   // Evita que un deslizamiento repetido cree dos pedidos.
   const inFlightRef = useRef(false);
+  // Meta Pixel: `InitiateCheckout` una sola vez al abrir el checkout.
+  const checkoutTrackedRef = useRef(false);
+
+  useEffect(() => {
+    if (!hydrated || checkoutTrackedRef.current || items.length === 0) return;
+
+    checkoutTrackedRef.current = true;
+    trackInitiateCheckout(
+      items.map((item) => ({
+        id: item.productId,
+        quantity: item.quantity,
+        item_price: item.price,
+        title: item.name,
+      })),
+    );
+  }, [hydrated, items]);
 
   // Misma función que ejecutaba el botón "Confirmar pedido".
   // Devuelve una promesa rechazada ante cualquier fallo para que el control

@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { versionedIcon as icon } from "@/lib/pwa-icons";
 
 // Manifiesto de la PWA de UPBUY.
 //
@@ -27,25 +28,25 @@ export default function manifest(): MetadataRoute.Manifest {
     categories: ["shopping", "lifestyle"],
     icons: [
       {
-        src: "/icons/icon-192.png",
+        src: icon("/icons/icon-192.png"),
         sizes: "192x192",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icons/icon-512.png",
+        src: icon("/icons/icon-512.png"),
         sizes: "512x512",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icons/icon-maskable-192.png",
+        src: icon("/icons/icon-maskable-192.png"),
         sizes: "192x192",
         type: "image/png",
         purpose: "maskable",
       },
       {
-        src: "/icons/icon-maskable-512.png",
+        src: icon("/icons/icon-maskable-512.png"),
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",
@@ -57,19 +58,19 @@ export default function manifest(): MetadataRoute.Manifest {
         name: "Tienda",
         short_name: "Tienda",
         url: "/productos",
-        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+        icons: [{ src: icon("/icons/icon-192.png"), sizes: "192x192" }],
       },
       {
         name: "Carrito",
         short_name: "Carrito",
         url: "/carrito",
-        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+        icons: [{ src: icon("/icons/icon-192.png"), sizes: "192x192" }],
       },
       {
         name: "Mis pedidos",
         short_name: "Pedidos",
         url: "/cuenta/pedidos",
-        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+        icons: [{ src: icon("/icons/icon-192.png"), sizes: "192x192" }],
       },
     ],
   };

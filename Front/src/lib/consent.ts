@@ -6,7 +6,9 @@
 // preguntar.
 
 export const CONSENT_STORAGE_KEY = "upbuy.consent.v1";
-export const CONSENT_VERSION = 1;
+// v2: se suma el pixel de Meta (marketing). Al cambiar la version, la decision
+// anterior deja de valer y el aviso se vuelve a mostrar.
+export const CONSENT_VERSION = 2;
 export const CONSENT_OPEN_EVENT = "upbuy:consent-open";
 export const CONSENT_UPDATED_EVENT = "upbuy:consent-updated";
 

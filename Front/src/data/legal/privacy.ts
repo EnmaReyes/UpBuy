@@ -11,8 +11,8 @@ export const privacyDocument: LegalDocument = {
   title: "Política de Privacidad y Tratamiento de Datos Personales",
   description:
     "Cómo recoge, usa, conserva y protege UPBUY los datos personales de quienes compran o interactúan con la marca en Colombia y Argentina.",
-  updatedAt: "2026-11-17",
-  updatedLabel: "17 de noviembre de 2026",
+  updatedAt: "2026-12-12",
+  updatedLabel: "12 de diciembre de 2026",
   intro: [
     "Esta política explica, en lenguaje claro, qué datos personales recogemos cuando usas el sitio de UPBUY, compras, escribes por WhatsApp o te comunicas con nosotros.",
     "También describe para qué usamos esos datos, con quién los compartimos, cuánto tiempo los conservamos y cómo puedes ejercer tus derechos en Colombia y en Argentina.",
@@ -279,7 +279,7 @@ export const privacyDocument: LegalDocument = {
             [
               "Analítica y publicidad",
               "Medir uso y campañas, solo si aceptas esas cookies.",
-              "Datos de navegación e identificadores. Hoy no están activos.",
+              "Datos de navegación e identificadores. La analítica no está instalada; el píxel de Meta solo se activa con tu consentimiento de marketing.",
             ],
           ],
         },
@@ -456,11 +456,11 @@ export const privacyDocument: LegalDocument = {
       blocks: [
         {
           kind: "paragraph",
-          text: "Usamos cookies y almacenamiento local para mantener la sesión, conservar el carrito y recordar tu decisión sobre cookies. Las cookies no necesarias solo se activan si las aceptas. Hoy no tenemos cookies de analítica ni de marketing activas.",
+          text: "Usamos cookies y almacenamiento local para mantener la sesión, conservar el carrito y recordar tu decisión sobre cookies. Las cookies no necesarias solo se activan si las aceptas. La analítica sigue sin estar instalada; el píxel de Meta (Facebook) de la categoría marketing se carga solo si autorizas esa categoría.",
         },
         {
           kind: "paragraph",
-          text: "El inicio de sesión social carga los SDK de Google Identity Services y de Facebook únicamente cuando abres /login o /registro y, en el caso de Facebook, cuando pulsas su botón. No se instalan píxeles de esos proveedores ni se usan para publicidad.",
+          text: "El inicio de sesión social carga los SDK de Google Identity Services y de Facebook únicamente cuando abres /login o /registro y, en el caso de Facebook, cuando pulsas su botón. Es independiente del píxel de medición de campañas: el píxel no se descarga sin tu consentimiento de marketing y no se usa para iniciar sesión.",
         },
         {
           kind: "paragraph",

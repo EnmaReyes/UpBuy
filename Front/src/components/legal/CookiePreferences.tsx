@@ -43,7 +43,7 @@ const CATEGORY_ROWS: Array<{
     key: "marketing",
     title: "Marketing",
     description:
-      "Remarketing y medición de campañas. Hoy no hay píxeles ni cookies publicitarias activas.",
+      "Medición de campañas con el píxel de Meta (Facebook) y remarketing. Solo se activa si autorizas esta categoría.",
   },
 ];
 

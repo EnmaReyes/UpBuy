@@ -84,8 +84,9 @@ export function CookieConsentBanner() {
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-cream/70">
                 Usamos cookies necesarias para que la tienda funcione. Las de
                 preferencias, analítica y marketing solo se activan si las
-                autorizas; hoy no tenemos analítica ni publicidad instaladas.
-                Lee la{" "}
+                autorizas: el píxel de Meta (Facebook) para medir campañas se
+                carga únicamente cuando autorizas la categoría marketing. Lee
+                la{" "}
                 <Link
                   href="/preferencias-de-cookies"
                   className="font-semibold text-cream underline decoration-terracotta/60 underline-offset-4 transition-colors hover:text-terracotta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
