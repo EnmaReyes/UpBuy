@@ -17,11 +17,15 @@
 // este script solo puede borrar las credenciales persistidas en la base.
 
 const path = require("path");
-require("dotenv").config();
-require("dotenv").config({
-  path: path.join(__dirname, "..", ".env.local"),
-  override: true,
-});
+// UPBUY_SKIP_DOTENV=1 permite apuntar a otra base (p. ej. la de produccion)
+// pasando DATABASE_URL en el entorno, sin que .env.local lo sobrescriba.
+if (process.env.UPBUY_SKIP_DOTENV !== "1") {
+  require("dotenv").config();
+  require("dotenv").config({
+    path: path.join(__dirname, "..", ".env.local"),
+    override: true,
+  });
+}
 
 const { Op } = require("sequelize");
 const { sequelize } = require("../DataBase/db.js");
