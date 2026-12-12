@@ -36,12 +36,17 @@ import { isSupportedVideoUrl, parseVideoUrl } from "@/lib/video";
 import { ApiError } from "@/services/api/client";
 import {
   createAdminCategory,
+  createAdminWholesaleSupplier,
   restoreAdminProductImages,
   setAdminProductImages,
   setAdminProductVisibility,
   updateAdminProduct,
 } from "@/services/admin/catalog.actions";
-import type { AdminCategory, AdminProduct } from "@/types/admin";
+import type {
+  AdminCategory,
+  AdminProduct,
+  AdminWholesaleSupplier,
+} from "@/types/admin";
 import { cn } from "@/lib/utils";
 
 // Ficha de edicion del producto. Se abre en un panel lateral (drawer) y
@@ -59,6 +64,7 @@ type FormState = {
   categoryIds: string[];
   sizes: string[];
   colors: string[];
+  wholesaleSupplierId: string;
 };
 
 const fieldClass =
@@ -83,6 +89,7 @@ function initialForm(product: AdminProduct): FormState {
     categoryIds: product.categories.map((category) => category.id),
     sizes: product.sizes ?? [],
     colors: product.colors ?? [],
+    wholesaleSupplierId: product.wholesaleSupplierId ?? "",
   };
 }
 
@@ -101,12 +108,14 @@ function errorMessage(error: unknown, fallback: string): string {
 export function ProductDrawer({
   product,
   categories,
+  wholesaleSuppliers,
   canWrite,
   onClose,
   onSaved,
 }: {
   product: AdminProduct;
   categories: AdminCategory[];
+  wholesaleSuppliers: AdminWholesaleSupplier[];
   canWrite: boolean;
   onClose: () => void;
   onSaved: (product: AdminProduct, message: string) => void;
@@ -117,6 +126,11 @@ export function ProductDrawer({
   const [newCategory, setNewCategory] = useState("");
   const [creatingCategory, setCreatingCategory] = useState(false);
   const [categoryError, setCategoryError] = useState<string | null>(null);
+  const [wholesaleOptions, setWholesaleOptions] =
+    useState<AdminWholesaleSupplier[]>(wholesaleSuppliers);
+  const [newWholesale, setNewWholesale] = useState("");
+  const [creatingWholesale, setCreatingWholesale] = useState(false);
+  const [wholesaleError, setWholesaleError] = useState<string | null>(null);
   const originalImages = useMemo(() => initialImages(product), [product]);
   const [images, setImages] = useState<string[]>(originalImages);
   const [newImage, setNewImage] = useState("");
@@ -225,6 +239,31 @@ export function ProductDrawer({
       );
     } finally {
       setCreatingCategory(false);
+    }
+  };
+
+  // Alta rapida de proveedor mayorista desde la ficha del producto.
+  const createWholesale = async () => {
+    const name = newWholesale.trim();
+    if (!name || !canWrite) return;
+
+    setCreatingWholesale(true);
+    setWholesaleError(null);
+    try {
+      const created = await createAdminWholesaleSupplier({ name });
+      setWholesaleOptions((current) =>
+        current.some((supplier) => supplier.id === created.id)
+          ? current
+          : [...current, created].sort((a, b) => a.name.localeCompare(b.name)),
+      );
+      update("wholesaleSupplierId", created.id);
+      setNewWholesale("");
+    } catch (caught) {
+      setWholesaleError(
+        errorMessage(caught, "No se pudo crear el proveedor mayorista."),
+      );
+    } finally {
+      setCreatingWholesale(false);
     }
   };
 
@@ -367,6 +406,7 @@ export function ProductDrawer({
         sizes: form.sizes,
         colors: form.colors,
         promotionVideos,
+        wholesaleSupplierId: form.wholesaleSupplierId || null,
       });
 
       if (imagesDirty) {
@@ -667,6 +707,75 @@ export function ProductDrawer({
                       ? "El stock y los datos del proveedor solo los actualiza la sincronización. No se editan desde UPBUY."
                       : "Producto propio: puedes ajustar el stock manualmente desde esta ficha."}
                   </p>
+                </section>
+
+                <section className="flex flex-col gap-2" aria-labelledby="edit-wholesale">
+                  <h3
+                    id="edit-wholesale"
+                    className="font-heading text-sm font-semibold text-carbon"
+                  >
+                    Proveedor mayorista
+                  </h3>
+                  <p className="text-xs leading-relaxed text-coffee-deep">
+                    Agrupa este producto con los del mismo origen físico. El
+                    carrito usa esta relación para recomendar compras que no
+                    dividan el envío.
+                  </p>
+                  <select
+                    value={form.wholesaleSupplierId}
+                    onChange={(event) =>
+                      update("wholesaleSupplierId", event.target.value)
+                    }
+                    disabled={!canWrite || locked}
+                    aria-label="Proveedor mayorista del producto"
+                    className={fieldClass}
+                  >
+                    <option value="">Sin asignar</option>
+                    {wholesaleOptions.map((supplier) => (
+                      <option key={supplier.id} value={supplier.id}>
+                        {supplier.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  {canWrite ? (
+                    <div className="flex gap-2">
+                      <input
+                        value={newWholesale}
+                        onChange={(event) => {
+                          setNewWholesale(event.target.value);
+                          setWholesaleError(null);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            createWholesale();
+                          }
+                        }}
+                        placeholder="Nuevo mayorista"
+                        maxLength={120}
+                        disabled={locked || creatingWholesale}
+                        aria-label="Nombre del nuevo proveedor mayorista"
+                        className={`${fieldClass} min-w-0`}
+                      />
+                      <button
+                        type="button"
+                        onClick={createWholesale}
+                        disabled={
+                          locked || creatingWholesale || !newWholesale.trim()
+                        }
+                        className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-sm font-semibold text-carbon transition-colors hover:border-carbon focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+                      >
+                        <Plus aria-hidden="true" className="h-4 w-4" />
+                        {creatingWholesale ? "Añadiendo…" : "Añadir"}
+                      </button>
+                    </div>
+                  ) : null}
+                  {wholesaleError ? (
+                    <p role="alert" className="text-xs text-terracotta-deep">
+                      {wholesaleError}
+                    </p>
+                  ) : null}
                 </section>
 
                 <section className="flex flex-col gap-2" aria-labelledby="edit-categories">

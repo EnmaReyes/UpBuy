@@ -145,6 +145,7 @@ Reglas clave (detalle en [`docs/ESTADOS.md`](docs/ESTADOS.md)):
 |---|---|---|
 | GET | `/api/products?q=&category=&featured=&new=1&sort=best_sellers&limit=&offset=` | Catálogo publicado (solo activos) |
 | GET | `/api/products/:slug` | Detalle (slug, sku o id) |
+| GET | `/api/recommendations?ids=<uuid,uuid>&limit=4` | Recomendaciones del carrito por proveedor mayorista (público). Devuelve `{ products, cartWholesaleSupplierCount }` sin exponer el mayorista |
 | GET | `/api/home` | Portada: selección, novedades, favoritos y categorías |
 | GET | `/api/categories` | Categorías activas |
 | GET | `/api/catalog/version` | `{ updatedAt }` de la última mutación del catálogo (auto-refresco de la tienda; `Cache-Control: no-store`) |
@@ -217,6 +218,7 @@ costo logístico del proveedor (`providerCost`) es independiente.
 | GET/POST | `/api/admin/orders/:id/payments` |
 | PATCH | `/api/admin/orders/:id/payments/:paymentId` |
 | GET/POST/PATCH | `/api/admin/products` · `/api/admin/products/:id` |
+| GET/POST | `/api/admin/wholesale-suppliers` |
 | POST | `/api/admin/products/:id/visibility` |
 | POST | `/api/admin/products/bulk` |
 | PUT | `/api/admin/products/:id/images` |
@@ -510,7 +512,9 @@ cambia.
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| POST | `/api/admin/products` | Alta manual de un producto (`catalog.write`). `name` y `price` son obligatorios; `sku` es opcional (se genera si falta), más `slug`, `description`, `cost`, `compareAtPrice`, `currency`, `stock`, `active`, `status`, `provider`, `providerSku`, `sizes`, `colors`, `destacadas`, `combo`, `images`, `categoryIds`, `supplierId`. El `markup` se deriva de `cost` y `price`. Responde 201 con la ficha admin. |
+| POST | `/api/admin/products` | Alta manual de un producto (`catalog.write`). `name` y `price` son obligatorios; `sku` es opcional (se genera si falta), más `slug`, `description`, `cost`, `compareAtPrice`, `currency`, `stock`, `active`, `status`, `provider`, `providerSku`, `sizes`, `colors`, `destacadas`, `combo`, `images`, `categoryIds`, `supplierId`, `wholesaleSupplierId`. El `markup` se deriva de `cost` y `price`. Responde 201 con la ficha admin. |
+| GET | `/api/admin/wholesale-suppliers` | Proveedores mayoristas (`catalog.write`) para el alta y la edición del catálogo. Responde `{ suppliers: [{ id, name, slug, isActive }] }`. |
+| POST | `/api/admin/wholesale-suppliers` | `{ name }`. Crea un proveedor mayorista (slug único derivado del nombre). 409 si el nombre ya existe. |
 | GET | `/api/admin/products/suppliers` | Proveedores de catálogo activos (`catalog.write`) para el selector del alta manual. Responde `{ suppliers: [{ id, slug, name }] }`. |
 | GET | `/api/admin/products/supplier-products` | Buscador de artículos originales sin publicar (`catalog.write`); misma forma que la bandeja global, con `q`, `provider`, `page`, `limit`. |
 | POST | `/api/admin/products/:id/restore-sync` | `{ fields?: string[] }`. Quita overrides y devuelve esos campos al control del proveedor. Sin `fields`, restaura todos. |

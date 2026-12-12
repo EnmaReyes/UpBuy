@@ -1,6 +1,7 @@
 const { sendError } = require("../Utils/respond.js");
 const catalog = require("../Services/catalog/catalogQuery.service.js");
 const catalogAdmin = require("../Services/catalog/catalogAdmin.service.js");
+const wholesaleSuppliers = require("../Services/catalog/wholesaleSuppliers.service.js");
 const {
   notifyCatalogChanged,
 } = require("../Services/catalog/catalogRevalidate.service.js");
@@ -198,6 +199,32 @@ const listSuppliers = async (req, res) => {
   }
 };
 
+// GET /api/admin/wholesale-suppliers  (mayoristas para el panel)
+const listWholesaleSuppliers = async (req, res) => {
+  try {
+    const includeInactive = req.query?.includeInactive === "true";
+    return res.json({
+      suppliers: await wholesaleSuppliers.listWholesaleSuppliers({
+        includeInactive,
+      }),
+    });
+  } catch (error) {
+    return sendError(res, error, "No se pudieron listar los proveedores mayoristas");
+  }
+};
+
+// POST /api/admin/wholesale-suppliers  (alta de un mayorista)
+const createWholesaleSupplier = async (req, res) => {
+  try {
+    const supplier = await wholesaleSuppliers.createWholesaleSupplier({
+      name: req.body?.name,
+    });
+    return res.status(201).json(supplier);
+  } catch (error) {
+    return sendError(res, error, "No se pudo crear el proveedor mayorista");
+  }
+};
+
 module.exports = {
   list,
   detail,
@@ -212,4 +239,6 @@ module.exports = {
   restoreImages,
   restoreSync,
   listSuppliers,
+  listWholesaleSuppliers,
+  createWholesaleSupplier,
 };

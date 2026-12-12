@@ -8,6 +8,7 @@ import type {
   AdminProductCreatePayload,
   AdminSupplierTrayResult,
   AdminSupplierTraySettings,
+  AdminWholesaleSupplier,
 } from "@/types/admin";
 
 // Mutaciones de curaduria del catalogo. Todas pasan por `apiSend`, que anade
@@ -26,6 +27,7 @@ export type UpdateAdminProductPayload = {
   promotionVideos?: string[];
   sizes?: string[];
   colors?: string[];
+  wholesaleSupplierId?: string | null;
 };
 
 export async function updateAdminProduct(
@@ -126,6 +128,15 @@ export async function createAdminCategory(payload: {
   sortOrder?: number;
 }): Promise<AdminCategory> {
   return apiSend<AdminCategory>("/api/admin/categories", { body: payload });
+}
+
+/** Crea un proveedor mayorista desde el alta o la ficha del producto. */
+export async function createAdminWholesaleSupplier(payload: {
+  name: string;
+}): Promise<AdminWholesaleSupplier> {
+  return apiSend<AdminWholesaleSupplier>("/api/admin/wholesale-suppliers", {
+    body: payload,
+  });
 }
 
 export async function publishSupplierTrayProducts(

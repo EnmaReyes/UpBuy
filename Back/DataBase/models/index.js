@@ -11,6 +11,7 @@ const { Product } = require("./Product.js");
 const { Category } = require("./Category.js");
 const { ProductImage } = require("./ProductImage.js");
 const { Supplier } = require("./Supplier.js");
+const { WholesaleSupplier } = require("./WholesaleSupplier.js");
 const { SupplierCredential } = require("./SupplierCredential.js");
 const { SupplierProduct } = require("./SupplierProduct.js");
 const {
@@ -60,6 +61,7 @@ module.exports = {
   Category,
   ProductImage,
   Supplier,
+  WholesaleSupplier,
   SupplierCredential,
   SupplierProduct,
   SupplierProductVariation,

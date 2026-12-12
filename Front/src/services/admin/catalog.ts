@@ -10,6 +10,7 @@ import type {
   AdminSupplierTrayFilters,
   AdminSupplierTrayResult,
   AdminSupplierTraySettings,
+  AdminWholesaleSupplierList,
 } from "@/types/admin";
 
 // Lecturas server-side del catalogo UPBUY. Reenvian la cookie del admin y no
@@ -46,6 +47,13 @@ export async function listAdminCategories(): Promise<AdminCategoryList> {
 
 export async function listAdminSuppliers(): Promise<AdminCatalogSupplierList> {
   return serverFetch<AdminCatalogSupplierList>("/api/admin/products/suppliers");
+}
+
+/** Proveedores mayoristas para el alta y la edición del catálogo. */
+export async function listAdminWholesaleSuppliers(): Promise<AdminWholesaleSupplierList> {
+  return serverFetch<AdminWholesaleSupplierList>(
+    "/api/admin/wholesale-suppliers",
+  );
 }
 
 /** Curaduria de las tres secciones de la portada y el ranking de ventas. */

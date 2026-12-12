@@ -100,6 +100,13 @@ export type PaginatedProducts = {
   offset: number;
 };
 
+/** Respuesta del motor de recomendaciones del carrito. */
+export type CartRecommendations = {
+  products: PublicProduct[];
+  /** Cuántos mayoristas distintos hay en el carrito. */
+  cartWholesaleSupplierCount: number;
+};
+
 /** Parámetros que acepta `GET /api/products`. No se inventan más. */
 export type CatalogQuery = {
   q?: string;

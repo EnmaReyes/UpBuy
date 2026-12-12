@@ -1223,9 +1223,22 @@ export type AdminProduct = {
   sourceUrl: string | null;
   supplierId: string | null;
   supplierProductId: string | null;
+  /** Proveedor mayorista (origen físico). Distinto de la plataforma. */
+  wholesaleSupplierId: string | null;
   manualOverrides: Record<string, boolean> | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type AdminWholesaleSupplier = {
+  id: string;
+  name: string;
+  slug: string;
+  isActive: boolean;
+};
+
+export type AdminWholesaleSupplierList = {
+  suppliers: AdminWholesaleSupplier[];
 };
 
 export type AdminCatalogSupplierOption = {
@@ -1261,6 +1274,7 @@ export type AdminProductCreatePayload = {
   promotionVideos?: string[];
   categoryIds?: string[];
   supplierId?: string | null;
+  wholesaleSupplierId?: string | null;
   manualOverrides?: Record<string, boolean>;
 };
 

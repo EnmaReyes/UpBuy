@@ -11,6 +11,7 @@ process.chdir(path.join(__dirname, ".."));
 const suppliersRoutes = require("../Rutas/suppliers/index.js");
 const adminProductsRoutes = require("../Rutas/adminProducts.js");
 const adminCategoriesRoutes = require("../Rutas/adminCategories.js");
+const adminWholesaleSuppliersRoutes = require("../Rutas/adminWholesaleSuppliers.js");
 const cronRoutes = require("../Rutas/cron.js");
 
 const callRouter = (router, { method = "GET", url = "/", headers = {} } = {}) =>
@@ -83,8 +84,18 @@ test("publicar un producto exige sesión", async () => {
 test("el catálogo administrativo exige sesión", async () => {
   const products = await callRouter(adminProductsRoutes, { url: "/" });
   const categories = await callRouter(adminCategoriesRoutes, { url: "/" });
+  const wholesale = await callRouter(adminWholesaleSuppliersRoutes, { url: "/" });
   assert.equal(products.status, 401);
   assert.equal(categories.status, 401);
+  assert.equal(wholesale.status, 401);
+});
+
+test("el alta de proveedores mayoristas exige sesión", async () => {
+  const response = await callRouter(adminWholesaleSuppliersRoutes, {
+    method: "POST",
+    url: "/",
+  });
+  assert.equal(response.status, 401);
 });
 
 test("las acciones nuevas del catálogo exigen sesión", async () => {

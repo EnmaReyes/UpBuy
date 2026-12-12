@@ -35,6 +35,9 @@ const {
   normalizeColors,
   normalizeSourceUrl,
 } = require("./productIdentity.service.js");
+const {
+  resolveWholesaleSupplierId,
+} = require("./wholesaleSuppliers.service.js");
 
 const NEW_ARRIVAL_WINDOW_DAYS = 30;
 
@@ -580,6 +583,14 @@ const updateProduct = async ({
     }
     categories = found.map((row) => row.id);
     overrides.category = true;
+  }
+
+  // Proveedor mayorista: se puede asignar o quitar en cualquier momento,
+  // incluido en productos que vienen de un proveedor sincronizado.
+  if (patch.wholesaleSupplierId !== undefined) {
+    updates.wholesaleSupplierId = await resolveWholesaleSupplierId(
+      patch.wholesaleSupplierId,
+    );
   }
 
   try {

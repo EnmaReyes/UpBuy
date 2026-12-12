@@ -46,6 +46,7 @@ import type {
   AdminHomeSections,
   AdminProduct,
   AdminProductBulkAction,
+  AdminWholesaleSupplier,
 } from "@/types/admin";
 
 // Catalogo UPBUY: listado con filtros, seleccion multiple, acciones en lote y
@@ -96,6 +97,7 @@ export function CatalogPanel({
   categories,
   canWrite,
   homeSections = null,
+  wholesaleSuppliers = [],
 }: {
   products: AdminProduct[];
   total: number;
@@ -106,6 +108,8 @@ export function CatalogPanel({
   canWrite: boolean;
   /** Curaduría de la portada, para marcar en qué secciones está cada producto. */
   homeSections?: AdminHomeSections | null;
+  /** Proveedores mayoristas para el selector de la ficha. */
+  wholesaleSuppliers?: AdminWholesaleSupplier[];
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [overrides, setOverrides] = useState<Record<string, AdminProduct>>({});
@@ -949,6 +953,7 @@ export function CatalogPanel({
           key={editing.id}
           product={editing}
           categories={categories}
+          wholesaleSuppliers={wholesaleSuppliers}
           canWrite={canWrite}
           onClose={() => setEditing(null)}
           onSaved={onSaved}

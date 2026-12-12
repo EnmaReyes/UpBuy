@@ -5,7 +5,10 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Plus, X } from "lucide-react";
 import ParticleButton from "@/components/kokonutui/particle-button";
-import { createAdminProduct } from "@/services/admin/catalog.actions";
+import {
+  createAdminProduct,
+  createAdminWholesaleSupplier,
+} from "@/services/admin/catalog.actions";
 import { ApiError } from "@/services/api/client";
 import {
   calcularDescuentoPorcentaje,
@@ -16,6 +19,7 @@ import type {
   AdminCategory,
   AdminCatalogSupplierOption,
   AdminProductCreatePayload,
+  AdminWholesaleSupplier,
 } from "@/types/admin";
 
 // Prefijo del SKU automatico por proveedor (mismo criterio que el backend).
@@ -37,9 +41,11 @@ const skuPrefixFor = (provider: string) => {
 export function ArticuloNuevoForm({
   categories,
   suppliers,
+  wholesaleSuppliers,
 }: {
   categories: AdminCategory[];
   suppliers: AdminCatalogSupplierOption[];
+  wholesaleSuppliers: AdminWholesaleSupplier[];
 }) {
   const router = useRouter();
 
@@ -74,6 +80,13 @@ export function ArticuloNuevoForm({
   const [sizeInput, setSizeInput] = useState("");
   const [colors, setColors] = useState<string[]>([]);
   const [colorInput, setColorInput] = useState("");
+  // Proveedor mayorista (origen fisico). Opcional.
+  const [wholesaleSupplierId, setWholesaleSupplierId] = useState("");
+  const [wholesaleOptions, setWholesaleOptions] =
+    useState<AdminWholesaleSupplier[]>(wholesaleSuppliers);
+  const [newWholesale, setNewWholesale] = useState("");
+  const [creatingWholesale, setCreatingWholesale] = useState(false);
+  const [wholesaleError, setWholesaleError] = useState<string | null>(null);
 
   const [error, setError] = useState<string | null>(null);
 
@@ -218,6 +231,33 @@ export function ArticuloNuevoForm({
     setColors((prev) => prev.filter((_, i) => i !== idx));
   };
 
+  // Alta rapida de proveedor mayorista desde el formulario: se crea y queda
+  // seleccionado para este producto.
+  const createWholesale = async () => {
+    const name = newWholesale.trim();
+    if (!name) return;
+    setCreatingWholesale(true);
+    setWholesaleError(null);
+    try {
+      const created = await createAdminWholesaleSupplier({ name });
+      setWholesaleOptions((prev) =>
+        prev.some((item) => item.id === created.id)
+          ? prev
+          : [...prev, created].sort((a, b) => a.name.localeCompare(b.name)),
+      );
+      setWholesaleSupplierId(created.id);
+      setNewWholesale("");
+    } catch (err) {
+      setWholesaleError(
+        err instanceof ApiError
+          ? err.message
+          : "No se pudo crear el proveedor mayorista.",
+      );
+    } finally {
+      setCreatingWholesale(false);
+    }
+  };
+
   const submit = async () => {
     setError(null);
     if (!name.trim() || price === "") {
@@ -265,6 +305,7 @@ export function ArticuloNuevoForm({
       status,
       provider: providerFinal,
       supplierId,
+      wholesaleSupplierId: wholesaleSupplierId || null,
       providerSku: providerSku.trim() || null,
       sizes,
       colors,
@@ -429,6 +470,61 @@ export function ArticuloNuevoForm({
             </label>
           </>
         ) : null}
+        <div className="flex flex-col gap-1.5 text-sm font-medium text-carbon sm:col-span-2">
+          <label htmlFor="wholesale-supplier">Proveedor mayorista</label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <select
+              id="wholesale-supplier"
+              className="h-10 flex-1 rounded-lg border border-coffee/30 px-3"
+              value={wholesaleSupplierId}
+              onChange={(e) => setWholesaleSupplierId(e.target.value)}
+            >
+              <option value="">Sin asignar</option>
+              {wholesaleOptions.map((supplier) => (
+                <option key={supplier.id} value={supplier.id}>
+                  {supplier.name}
+                </option>
+              ))}
+            </select>
+            <div className="flex flex-1 gap-2">
+              <input
+                className="h-10 flex-1 rounded-lg border border-coffee/30 px-3"
+                value={newWholesale}
+                onChange={(e) => {
+                  setNewWholesale(e.target.value);
+                  setWholesaleError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    createWholesale();
+                  }
+                }}
+                placeholder="Nuevo mayorista"
+                maxLength={120}
+                aria-label="Nombre del nuevo proveedor mayorista"
+              />
+              <button
+                type="button"
+                onClick={createWholesale}
+                disabled={creatingWholesale || !newWholesale.trim()}
+                className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg bg-carbon px-3 text-cream disabled:opacity-50"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {creatingWholesale ? "Añadiendo…" : "Añadir"}
+              </button>
+            </div>
+          </div>
+          <span className="text-xs font-normal text-coffee-deep">
+            Agrupa el producto con los del mismo origen para recomendarlos en el
+            carrito.
+          </span>
+          {wholesaleError ? (
+            <span role="alert" className="text-xs text-terracotta-deep">
+              {wholesaleError}
+            </span>
+          ) : null}
+        </div>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-carbon">
           Descuento % calculado
           <output className="h-10 rounded-lg border border-coffee/30 bg-muted px-3 tabular-nums text-muted-foreground" aria-live="polite">

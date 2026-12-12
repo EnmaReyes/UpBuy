@@ -6,14 +6,16 @@ import { SupplierProductPicker } from "@/components/admin/articulos/SupplierProd
 import {
   listAdminCategories,
   listAdminSuppliers,
+  listAdminWholesaleSuppliers,
 } from "@/services/admin/catalog";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminArticuloNuevoPage() {
-  const [categories, suppliers] = await Promise.all([
+  const [categories, suppliers, wholesale] = await Promise.all([
     listAdminCategories(),
     listAdminSuppliers(),
+    listAdminWholesaleSuppliers(),
   ]);
 
   return (
@@ -45,6 +47,7 @@ export default async function AdminArticuloNuevoPage() {
       <ArticuloNuevoForm
         categories={categories.categories}
         suppliers={suppliers.suppliers}
+        wholesaleSuppliers={wholesale.suppliers}
       />
 
       {suppliers.suppliers.length > 0 ? (

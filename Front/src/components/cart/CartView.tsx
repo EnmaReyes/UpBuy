@@ -11,6 +11,7 @@ import {
 } from "@/lib/shipping";
 import { SafeImage } from "@/components/shared/SafeImage";
 import { AddToCartButton } from "@/components/kokonutui/cart-button";
+import { CartSuggestions } from "@/components/cart/CartSuggestions";
 
 // Vista del carrito. El total que se muestra es la suma de precios del
 // catálogo; el backend recalcula precio, stock y envío al crear el pedido.
@@ -135,6 +136,8 @@ export function CartView() {
             );
           })}
         </ul>
+
+        <CartSuggestions />
 
         <Link
           href="/productos"

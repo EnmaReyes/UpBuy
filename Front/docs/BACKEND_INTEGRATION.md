@@ -194,9 +194,11 @@ Curaduría del catálogo publicado (`/admin/catalogo`), con permiso
 | GET | `/admin/products` | Listado con `q`, `status`, `provider`, `visibility`, `hasCategory`, `published`, `stock` |
 | POST | `/admin/products` | Alta manual; `sku`, `name`, `price` obligatorios. `markup` lo calcula el backend desde `cost` y `price`. `supplierId` vincula la fila de `suppliers` para que sincronice. |
 | GET | `/admin/products/suppliers` | Proveedores activos `{ suppliers: [{ id, slug, name }] }` para el selector del alta |
+| GET | `/admin/wholesale-suppliers` | Proveedores mayoristas `{ suppliers: [{ id, name, slug, isActive }] }` (origen físico; distinto de la plataforma) |
+| POST | `/admin/wholesale-suppliers` | `{ name }`; crea y devuelve el mayorista. 409 si el nombre ya existe |
 | GET | `/admin/products/supplier-products` | Buscador de artículos originales sin publicar (alta asistida) |
 | POST | `/admin/products/:id/restore-sync` | `{ fields?: string[] }`; quita overrides y devuelve campos al proveedor |
-| PATCH | `/admin/products/:id` | Edición de ficha (el stock de proveedor es solo lectura) |
+| PATCH | `/admin/products/:id` | Edición de ficha (el stock de proveedor es solo lectura). Acepta `wholesaleSupplierId` para asignar o quitar el proveedor mayorista, incluso en productos sincronizados |
 | POST | `/admin/products/:id/visibility` | Mostrar/ocultar; ocultar exige step-up `catalog.unpublish` |
 | POST | `/admin/products/bulk` | Acciones en lote: `make_visible`, `hide`, `archive`, `restore_draft`, `apply_markup`, `set_categories`, `feature` |
 | PUT | `/admin/products/:id/images` | Galería por URL (máx. 8, `https`); marca `manualOverrides.images` |
@@ -402,6 +404,25 @@ Tabla `products`. La respuesta pública **no** incluye `cost` ni `markup`.
 ```
 
 Respuesta de listado: `{ products: Product[], total, limit, offset }`.
+
+### Recomendaciones del carrito (`GET /api/recommendations`)
+
+Endpoint público de solo lectura que sugiere productos del mismo proveedor
+mayorista dominante del carrito. Nunca expone el mayorista, `cost` ni `markup`.
+
+```
+GET /api/recommendations?ids=<uuid,uuid>&limit=4
+```
+
+- `ids`: UUIDs de los productos del carrito (máx. 20; se descartan inválidos).
+- `limit`: por defecto 4, máximo 8.
+- Respuesta: `{ products: Product[], cartWholesaleSupplierCount: number }`. El
+  mayorista es interno: no se devuelve su id ni su nombre.
+- Solo devuelve productos publicados, activos, con stock y fuera del carrito.
+- Orden: más vendidos (90 días) → destacadas → recientes.
+
+El carrito lo consume en `src/components/cart/CartSuggestions.tsx` (debounce de
+300 ms y descarte suave cuando el subtotal ya alcanza el envío gratis).
 
 `VariantPublic` = `{ id: string; size: string | null; color: string | null;
 stock: number; available: boolean; sku: string | null }`. Solo llega en el

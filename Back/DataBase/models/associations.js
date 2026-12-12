@@ -23,6 +23,7 @@ const { Product } = require("./Product.js");
 const { Category } = require("./Category.js");
 const { ProductImage } = require("./ProductImage.js");
 const { Supplier } = require("./Supplier.js");
+const { WholesaleSupplier } = require("./WholesaleSupplier.js");
 const { SupplierCredential } = require("./SupplierCredential.js");
 const { SupplierProduct } = require("./SupplierProduct.js");
 const {
@@ -327,6 +328,19 @@ Product.belongsTo(SupplierProduct, {
   as: "supplierProduct",
 });
 
+// Proveedor mayorista (origen fisico del producto). Es opcional y no reemplaza
+// a `supplierId` (la plataforma de dropshipping). El carrito lo usa para
+// recomendar productos que no dividan el envio.
+WholesaleSupplier.hasMany(Product, {
+  foreignKey: "wholesaleSupplierId",
+  as: "products",
+});
+
+Product.belongsTo(WholesaleSupplier, {
+  foreignKey: "wholesaleSupplierId",
+  as: "wholesaleSupplier",
+});
+
 Product.hasMany(ProductImage, {
   foreignKey: "productId",
   as: "gallery",
@@ -401,6 +415,7 @@ module.exports = {
   Category,
   ProductImage,
   Supplier,
+  WholesaleSupplier,
   SupplierCredential,
   SupplierProduct,
   SupplierProductVariation,

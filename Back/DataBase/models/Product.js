@@ -137,6 +137,19 @@ const Product = sequelize.define(
       type: DataTypes.TEXT,
       allowNull: true,
     },
+    // Proveedor mayorista (vendedor real que despacha el producto). Distinto
+    // de `provider`/`supplierId`, que identifican la plataforma de
+    // dropshipping. Se usa para agrupar compras por origen fisico.
+    wholesaleSupplierId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      references: {
+        model: "wholesale_suppliers",
+        key: "id",
+      },
+      onUpdate: "CASCADE",
+      onDelete: "SET NULL",
+    },
     // Tallas / variantes ofrecidas (derivadas de las variaciones del proveedor).
     sizes: {
       type: DataTypes.JSONB,
@@ -202,6 +215,7 @@ const Product = sequelize.define(
       { fields: ["sku"], name: "products_sku_unique", unique: true },
       { fields: ["slug"], name: "products_slug_unique", unique: true },
       { fields: ["provider"], name: "products_provider_idx" },
+      { fields: ["wholesaleSupplierId"], name: "products_wholesale_supplier_idx" },
       { fields: ["status"], name: "products_status_idx" },
       { fields: ["active"], name: "products_active_idx" },
       { fields: ["uid"], name: "products_uid_idx" },

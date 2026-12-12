@@ -10,6 +10,7 @@ import {
   getAdminHomeSections,
   listAdminCategories,
   listAdminProducts,
+  listAdminWholesaleSuppliers,
   listUnpublishedCatalog,
 } from "@/services/admin/catalog";
 import { getAdminMe } from "@/services/admin/me";
@@ -25,6 +26,7 @@ import {
   type AdminHomeSections,
   type AdminSupplierTrayFilters,
   type AdminSupplierTrayResult,
+  type AdminWholesaleSupplier,
 } from "@/types/admin";
 
 export const dynamic = "force-dynamic";
@@ -94,6 +96,16 @@ async function loadHomeSections(): Promise<{
   }
 }
 
+// Los mayoristas alimentan el selector de la ficha. Si el esquema aún no está
+// aplicado, el panel sigue funcionando sin opciones.
+async function loadWholesaleSuppliers(): Promise<AdminWholesaleSupplier[]> {
+  try {
+    return (await listAdminWholesaleSuppliers()).suppliers;
+  } catch {
+    return [];
+  }
+}
+
 export default async function AdminCatalogPage({
   searchParams,
 }: {
@@ -155,18 +167,21 @@ export default async function AdminCatalogPage({
   let catalogResult;
   let trayState;
   let homeState;
+  let wholesaleSuppliers;
 
   try {
-    [admin, categories, catalogResult, trayState, homeState] = await Promise.all([
-      getAdminMe(),
-      listAdminCategories(),
-      listAdminProducts(filters, {
-        limit: CATALOG_PAGE_SIZE,
-        offset: (requestedPage - 1) * CATALOG_PAGE_SIZE,
-      }),
-      loadTray(trayFilters, requestedTrayPage),
-      loadHomeSections(),
-    ]);
+    [admin, categories, catalogResult, trayState, homeState, wholesaleSuppliers] =
+      await Promise.all([
+        getAdminMe(),
+        listAdminCategories(),
+        listAdminProducts(filters, {
+          limit: CATALOG_PAGE_SIZE,
+          offset: (requestedPage - 1) * CATALOG_PAGE_SIZE,
+        }),
+        loadTray(trayFilters, requestedTrayPage),
+        loadHomeSections(),
+        loadWholesaleSuppliers(),
+      ]);
   } catch (error) {
     return <CatalogError error={error} />;
   }
@@ -257,6 +272,7 @@ export default async function AdminCatalogPage({
             categories={categories.categories}
             canWrite={canWrite}
             homeSections={homeState.data}
+            wholesaleSuppliers={wholesaleSuppliers}
           />
         }
         home={

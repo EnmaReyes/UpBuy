@@ -20,10 +20,12 @@ const paymentsRoutes = require("./Rutas/payments.js");
 const webhooksRoutes = require("./Rutas/webhooks.js");
 const cronRoutes = require("./Rutas/cron.js");
 const productsRoutes = require("./Rutas/products.js");
+const recommendationsRoutes = require("./Rutas/recommendations.js");
 const homeRoutes = require("./Rutas/home.js");
 const categoriesRoutes = require("./Rutas/categories.js");
 const catalogVersionRoutes = require("./Rutas/catalogVersion.js");
 const adminProductsRoutes = require("./Rutas/adminProducts.js");
+const adminWholesaleSuppliersRoutes = require("./Rutas/adminWholesaleSuppliers.js");
 const adminCategoriesRoutes = require("./Rutas/adminCategories.js");
 const suppliersRoutes = require("./Rutas/suppliers/index.js");
 
@@ -42,6 +44,9 @@ const { ensurePanelIndexes } = require("./DataBase/ensurePanelIndexes.js");
 const {
   ensureCatalogSchema,
 } = require("./DataBase/ensureCatalogSchema.js");
+const {
+  ensureWholesaleSupplierSchema,
+} = require("./DataBase/ensureWholesaleSupplierSchema.js");
 const {
   ensureDropshippingSchema,
 } = require("./DataBase/ensureDropshippingSchema.js");
@@ -146,6 +151,9 @@ const initializeDatabase = async () => {
   // Catalogo: productos, categorias, imagenes y catalogo de proveedores.
   // Tambien retira el esquema viejo (articulos / price_variants) si esta vacio.
   await ensureCatalogSchema();
+
+  // Proveedor mayorista: agrupacion por origen fisico para el carrito.
+  await ensureWholesaleSupplierSchema();
 
   // Dropshipping: estados canonicos, proveedores de pedidos, contabilidad y
   // auditoria.
@@ -317,6 +325,8 @@ app.use("/api/notifications", notificationsRoutes);
 app.use("/api/orders", ordersRoutes);
 // Catalogo publico: productos publicados y categorias activas.
 app.use("/api/products", productsRoutes);
+// Recomendaciones del carrito por proveedor mayorista (publico, solo lectura).
+app.use("/api/recommendations", recommendationsRoutes);
 app.use("/api/home", homeRoutes);
 app.use("/api/categories", categoriesRoutes);
 // Version publica del catalogo (auto-refresco de la tienda).
@@ -334,6 +344,7 @@ app.use("/api/admin/whatsapp", adminWhatsappRoutes);
 app.use("/api/public/campaigns", publicCampaignsRoutes);
 // Catalogo administrativo y proveedores.
 app.use("/api/admin/products", adminProductsRoutes);
+app.use("/api/admin/wholesale-suppliers", adminWholesaleSuppliersRoutes);
 app.use("/api/admin/categories", adminCategoriesRoutes);
 app.use("/api/admin/suppliers", suppliersRoutes);
 app.use("/api/payments", paymentsRoutes);

@@ -39,6 +39,9 @@ const {
 } = require("../DataBase/ensureNewsletterSchema.js");
 const { ensureCatalogSchema } = require("../DataBase/ensureCatalogSchema.js");
 const {
+  ensureWholesaleSupplierSchema,
+} = require("../DataBase/ensureWholesaleSupplierSchema.js");
+const {
   ensureDropshippingSchema,
 } = require("../DataBase/ensureDropshippingSchema.js");
 const {
@@ -56,6 +59,7 @@ const run = async () => {
   const newsletter = await ensureNewsletterSchema();
   const campaigns = await ensureCampaignSchema();
   const catalog = await ensureCatalogSchema();
+  const wholesale = await ensureWholesaleSupplierSchema();
   const dropshipping = await ensureDropshippingSchema();
   const mastershop = await ensureMastershopSchema();
   const venndelo = await ensureVenndeloOrderSchema();
@@ -66,6 +70,7 @@ const run = async () => {
     campaigns.migrated ||
     newsletter.migrated ||
     catalog.migrated ||
+    wholesale.migrated ||
     dropshipping.migrated ||
     mastershop.migrated ||
     venndelo.migrated;

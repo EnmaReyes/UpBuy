@@ -31,6 +31,9 @@ const {
   buildProductSlug,
 } = require("./productIdentity.service.js");
 const { RESTORE_FIELDS } = require("./productOwnership.service.js");
+const {
+  resolveWholesaleSupplierId,
+} = require("./wholesaleSuppliers.service.js");
 
 const log = createLogger("catalogAdmin");
 
@@ -273,6 +276,12 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
     supplierId = supplier.id;
   }
 
+  // Proveedor mayorista (origen fisico). Opcional; si viene, debe existir y
+  // estar activo. No reemplaza al proveedor de plataforma de arriba.
+  const wholesaleSupplierId = await resolveWholesaleSupplierId(
+    patch.wholesaleSupplierId,
+  );
+
   const providerSkuInput = String(patch.providerSku || "").trim().slice(0, 100);
 
   // Un mismo producto del proveedor no debe entrar dos veces: el par
@@ -398,6 +407,7 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
           manualOverrides: overrides,
           publishedAt,
           supplierId,
+          wholesaleSupplierId: wholesaleSupplierId ?? null,
           uid,
         },
         { transaction },
@@ -453,6 +463,7 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
             active: product.active,
             provider: product.provider,
             supplierId: product.supplierId,
+            wholesaleSupplierId: product.wholesaleSupplierId,
           },
           ip: ip || null,
         },
