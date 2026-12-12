@@ -44,6 +44,7 @@ contener secretos**.
 | `npm run db:seed-home` | Siembra los favoritos de la portada (`--dry-run`, `--section`, `--limit`) |
 | `npm run db:backfill-slugs` | Rellena el `slug` público de productos que quedaron sin él (`--simular` o `--dry-run` con node directo) |
 | `npm run db:deactivate-dormant-suppliers` | Apaga suppliers dormidos (MasterShop, Venndelo); `--apply`, `--clear-credentials` |
+| `npm run db:activate-suppliers` | Reactiva suppliers apagados (`--activate --apply` sobre el script anterior) |
 | `npm run venndelo:check` | Prueba la conexión real con Venndelo |
 | `npm run venndelo:cities` | Regenera el catálogo DANE de municipios de Venndelo |
 | `npm run mastershop:sync` | Importa el catálogo de MasterShop (productos + variantes) |
@@ -846,6 +847,12 @@ Proveedores de catálogo disponibles hoy:
   **oculta** (no se borra); un producto con pedidos jamás se elimina. El stock
   0 no oculta: se muestra agotado.
 - La importación **no borra** productos que falten en una página parcial.
+- **Proveedor mayorista**: MasterShop informa el vendedor real en
+  `productOwner.publicName`. La importación lo guarda en el `rawData` del
+  producto del proveedor y, al publicar o sincronizar, UpBuy crea o reutiliza
+  la fila de `wholesale_suppliers` y la asigna a `products.wholesaleSupplierId`
+  para agrupar la recomendación del carrito por origen físico. Si el admin fija
+  el mayorista a mano, la sincronización no lo pisa (`manualOverrides`).
 - Concurrencia: un advisory lock de Postgres impide dos corridas a la vez (409).
   Hay una clave de lock por proveedor.
 - El cron `/api/cron/sync-catalog` sincroniza **todos** los proveedores

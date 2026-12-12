@@ -591,6 +591,8 @@ const updateProduct = async ({
     updates.wholesaleSupplierId = await resolveWholesaleSupplierId(
       patch.wholesaleSupplierId,
     );
+    // Decision del admin: la sincronizacion no la pisa ni la vuelve a rellenar.
+    overrides.wholesaleSupplierId = true;
   }
 
   try {

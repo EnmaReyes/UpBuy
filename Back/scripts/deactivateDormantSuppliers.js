@@ -5,8 +5,11 @@
 //   node scripts/deactivateDormantSuppliers.js --apply
 //   node scripts/deactivateDormantSuppliers.js --apply --clear-credentials
 //   node scripts/deactivateDormantSuppliers.js --slugs=mastershop,venndelo --apply
+//   node scripts/deactivateDormantSuppliers.js --slugs=mastershop --activate --apply
 //
 // Sin --apply solo muestra lo que haria. No borra productos ni pedidos.
+// Con --activate vuelve a encender los proveedores indicados (reactivar la
+// integracion despues de haberla apagado momentaneamente).
 //
 // Desactivar la fila `suppliers` apaga el cron de catalogo (ver
 // Services/catalog/catalogSelection.service.js). Las credenciales de entorno
@@ -42,6 +45,7 @@ const parseArgs = (argv) => {
 const run = async () => {
   const args = parseArgs(process.argv.slice(2));
   const apply = Boolean(args.apply);
+  const activate = Boolean(args.activate);
   const clearCredentials = Boolean(args["clear-credentials"]);
   const slugs = String(args.slugs || DEFAULT_SLUGS.join(","))
     .split(",")
@@ -73,7 +77,7 @@ const run = async () => {
   );
 
   console.log(
-    `Modo: ${apply ? "APLICAR" : "simulacion (usa --apply para escribir)"}`,
+    `Modo: ${apply ? "APLICAR" : "simulacion (usa --apply para escribir)"}; accion: ${activate ? "activar" : "desactivar"}`,
   );
 
   for (const supplier of suppliers) {
@@ -95,10 +99,19 @@ const run = async () => {
   }
 
   const [updated] = await Supplier.update(
-    { isActive: false },
+    { isActive: activate },
     { where: { slug: { [Op.in]: slugs } } },
   );
-  console.log(`Proveedores desactivados: ${updated}.`);
+  console.log(
+    activate
+      ? `Proveedores activados: ${updated}.`
+      : `Proveedores desactivados: ${updated}.`,
+  );
+
+  if (activate) {
+    console.log("Credenciales intactas (no aplica a la activacion).");
+    return;
+  }
 
   if (clearCredentials) {
     const ids = suppliers.map((supplier) => supplier.id);

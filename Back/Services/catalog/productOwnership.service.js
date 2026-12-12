@@ -18,6 +18,7 @@ const FIELD_OWNERS = {
     colors: "upbuy",
     active: "upbuy",
     status: "upbuy",
+    wholesaleSupplierId: "upbuy",
   },
   supplier: {
     sku: "supplier",
@@ -33,6 +34,7 @@ const FIELD_OWNERS = {
     providerSku: "supplier",
     active: "supplier",
     status: "upbuy",
+    wholesaleSupplierId: "supplier",
   },
 };
 
@@ -50,6 +52,7 @@ const RESTORE_FIELDS = [
   "price",
   "providerSku",
   "category",
+  "wholesaleSupplierId",
 ];
 
 const ownerFor = (provider, field) => {

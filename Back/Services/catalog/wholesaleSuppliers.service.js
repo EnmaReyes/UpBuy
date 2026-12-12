@@ -82,6 +82,64 @@ const createWholesaleSupplier = async ({ name } = {}) => {
   return publicShape(created);
 };
 
+// Nombre del mayorista que declara el proveedor de catalogo. MasterShop lo
+// entrega en `productOwner.publicName`; se guarda intacto en
+// `SupplierProduct.rawData`, asi que no hace falta pedirlo de nuevo por
+// producto. Devuelve "" cuando el proveedor no lo informa.
+const ownerNameFromRawData = (rawData) => {
+  const owner = rawData?.productOwner;
+  const name = owner && typeof owner === "object" ? owner.publicName : "";
+  return String(name || "").trim().slice(0, 120);
+};
+
+// Resuelve (o crea) el mayorista a partir del nombre que entrega el proveedor.
+// Es idempotente por nombre sin distinguir mayusculas; si el nombre no viene,
+// devuelve null y el producto queda sin mayorista asignado.
+const ensureWholesaleSupplierByName = async (name, { transaction } = {}) => {
+  const clean = String(name || "").trim().slice(0, 120);
+  if (!clean) return null;
+
+  const existing = await WholesaleSupplier.findOne({
+    where: { name: { [Op.iLike]: clean } },
+    attributes: ["id"],
+    transaction,
+  });
+  if (existing) return existing.id;
+
+  const base = slugify(clean) || "mayorista";
+  let slug = base;
+  let attempt = 1;
+  while (attempt <= 50) {
+    const taken = await WholesaleSupplier.findOne({
+      where: { slug },
+      attributes: ["id"],
+      transaction,
+    });
+    if (!taken) break;
+    attempt += 1;
+    slug = `${base}-${attempt}`.slice(0, 80);
+  }
+
+  try {
+    const created = await WholesaleSupplier.create(
+      { name: clean, slug, isActive: true },
+      { transaction },
+    );
+    return created.id;
+  } catch (error) {
+    // Carrera entre dos sincronizaciones: otra corrida lo creo primero.
+    if (error?.name === "SequelizeUniqueConstraintError") {
+      const again = await WholesaleSupplier.findOne({
+        where: { name: { [Op.iLike]: clean } },
+        attributes: ["id"],
+        transaction,
+      });
+      return again ? again.id : null;
+    }
+    throw error;
+  }
+};
+
 // Valida que el mayorista exista y este activo. Devuelve el id o null.
 // Lo usan el alta y la edicion de productos antes de guardar la FK.
 const resolveWholesaleSupplierId = async (value) => {
@@ -105,4 +163,6 @@ module.exports = {
   listWholesaleSuppliers,
   createWholesaleSupplier,
   resolveWholesaleSupplierId,
+  ownerNameFromRawData,
+  ensureWholesaleSupplierByName,
 };

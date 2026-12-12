@@ -26,6 +26,7 @@
     "db:migrate:indexes": "node scripts/migratePanelIndexes.js",
     "db:grant-admin": "node scripts/grantAdmin.js",
     "db:deactivate-dormant-suppliers": "node scripts/deactivateDormantSuppliers.js",
+    "db:activate-suppliers": "node scripts/deactivateDormantSuppliers.js --activate --apply",
     "security:prune": "node scripts/pruneSecurityLogs.js",
     "venndelo:check": "node scripts/check-venndelo.js",
     "venndelo:cities": "node scripts/refreshVenndeloCities.js",

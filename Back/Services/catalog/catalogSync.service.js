@@ -47,6 +47,10 @@ const {
 const { importCatalog } = require("./catalogImport.service.js");
 const runs = require("./catalogRuns.service.js");
 const {
+  ownerNameFromRawData,
+  ensureWholesaleSupplierByName,
+} = require("./wholesaleSuppliers.service.js");
+const {
   resolvePublishPolicy,
   resolvePublishVisibility,
 } = require("./visibility.service.js");
@@ -74,6 +78,15 @@ const helpersForSlug = (slug) => {
   } catch {
     return FALLBACK_HELPERS;
   }
+};
+
+// Mayorista declarado por el proveedor para un producto. Se resuelve (o crea)
+// por nombre para que la recomendacion del carrito agrupe compras por origen
+// fisico. Devuelve null cuando el proveedor no informa el nombre.
+const wholesaleSupplierIdFor = async (supplierProduct, transaction) => {
+  const name = ownerNameFromRawData(supplierProduct?.rawData);
+  if (!name) return null;
+  return ensureWholesaleSupplierByName(name, { transaction });
 };
 
 // ---------------------------------------------------------------------------
@@ -204,6 +217,17 @@ const applyToPublished = async (
       changed = true;
       if (!shouldBeActive) hidden = true;
     }
+  }
+
+  // Mayorista: el proveedor declara el origen fisico (`productOwner`). Se
+  // asigna solo si el admin no lo fijo a mano; quitarlo desde la ficha marca
+  // override y una sincronizacion posterior no lo vuelve a rellenar.
+  if (!overrides.wholesaleSupplierId) {
+    const wholesaleSupplierId = await wholesaleSupplierIdFor(
+      supplierProduct,
+      transaction,
+    );
+    if (wholesaleSupplierId) setIf("wholesaleSupplierId", wholesaleSupplierId);
   }
 
   if (changed) {
@@ -393,6 +417,11 @@ const publishSupplierProduct = async ({
       providerSku: String(variations.find((v) => v.sku)?.sku || "").slice(0, 100) || null,
       sizes: helpers.productSizes(variations),
     };
+    // Origen fisico declarado por el proveedor (si lo informa).
+    const wholesaleSupplierId = await wholesaleSupplierIdFor(
+      supplierProduct,
+      transaction,
+    );
     if (!product) {
       const sku = helpers.buildProductSku(supplierProduct.externalId);
       const slug = helpers.buildProductSlug(
@@ -423,6 +452,7 @@ const publishSupplierProduct = async ({
           sku,
           slug,
           provider: supplier.slug,
+          wholesaleSupplierId,
           price: salePrice,
           markup: markupValue,
           compareAtPrice:
@@ -456,6 +486,9 @@ const publishSupplierProduct = async ({
         providerSku: base.providerSku,
         sizes: base.sizes,
       };
+      if (!overrides.wholesaleSupplierId && wholesaleSupplierId) {
+        updates.wholesaleSupplierId = wholesaleSupplierId;
+      }
       // El estado y la visibilidad del producto ya publicado son decisiones
       // del administrador: re-publicar no debe resucitar un producto oculto o
       // archivado. Solo se tocan si el llamador pide una visibilidad explicita

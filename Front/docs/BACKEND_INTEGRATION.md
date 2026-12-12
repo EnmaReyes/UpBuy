@@ -420,6 +420,9 @@ GET /api/recommendations?ids=<uuid,uuid>&limit=4
   mayorista es interno: no se devuelve su id ni su nombre.
 - Solo devuelve productos publicados, activos, con stock y fuera del carrito.
 - Orden: más vendidos (90 días) → destacadas → recientes.
+- El mayorista se asigna en el alta o en la ficha del producto. En los productos
+  sincronizados de MasterShop se rellena solo desde `productOwner.publicName`
+  (el nombre del vendedor real que devuelve su API).
 
 El carrito lo consume en `src/components/cart/CartSuggestions.tsx` (debounce de
 300 ms y descarte suave cuando el subtotal ya alcanza el envío gratis).
