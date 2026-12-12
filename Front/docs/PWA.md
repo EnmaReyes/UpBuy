@@ -44,7 +44,7 @@ para dar soporte offline y cachear estáticos.
   `next dev` la instalabilidad del manifiesto sigue funcionando.
 - Si se cambia el logo, regenerar `public/icons/*` con estos porcentajes:
   - `icon-192/512` (`any`): logo al **92 %** sobre fondo transparente.
-  - `icon-maskable-192/512`: logo al **66 %** sobre carbon. El margen es
+  - `icon-maskable-192/512`: logo al **60 %** sobre carbon. El margen es
     deliberado: Android recorta los iconos maskable con la forma del launcher
     (círculo/squircle) y un logo más grande se ve incompleto.
   - `apple-touch-icon` (180): logo al **82 %** sobre carbon (iOS redondea las
