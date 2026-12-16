@@ -28,6 +28,7 @@ import { StepUpDialog } from "@/components/admin/StepUpDialog";
 import { useAdminAction } from "@/components/admin/orders/useAdminAction";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { formatPrice } from "@/lib/format";
+import { normalizeImageUrl } from "@/lib/image-url";
 import {
   calcularDescuentoPorcentaje,
   preciosParaDescuento,
@@ -98,7 +99,10 @@ function initialImages(product: AdminProduct): string[] {
     .sort((a, b) => a.position - b.position)
     .map((image) => image.url);
   const list = gallery.length > 0 ? gallery : (product.images ?? []);
-  return [...new Set(list.filter(Boolean))];
+  const normalized = list
+    .map((url) => normalizeImageUrl(url))
+    .filter((url): url is string => Boolean(url));
+  return [...new Set(normalized)];
 }
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -268,9 +272,14 @@ export function ProductDrawer({
   };
 
   const addImage = () => {
-    const url = newImage.trim();
-    if (!url) return;
-    if (!/^https:\/\//i.test(url)) {
+    const raw = newImage.trim();
+    if (!raw) return;
+    if (!/^https:\/\//i.test(raw)) {
+      setImageError("La imagen debe usar una URL https.");
+      return;
+    }
+    const url = normalizeImageUrl(raw);
+    if (!url) {
       setImageError("La imagen debe usar una URL https.");
       return;
     }

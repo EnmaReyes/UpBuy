@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Plus, X } from "lucide-react";
+import { SafeImage } from "@/components/shared/SafeImage";
 import ParticleButton from "@/components/kokonutui/particle-button";
+import { normalizeImageUrl } from "@/lib/image-url";
 import {
   createAdminProduct,
   createAdminWholesaleSupplier,
@@ -123,17 +124,24 @@ export function ArticuloNuevoForm({
   })();
 
   const addImage = () => {
-    const url = imageUrl.trim();
-    if (!url) return;
+    const raw = imageUrl.trim();
+    if (!raw) return;
     if (images.length >= 8) {
       setError("El maximo es 8 imagenes por producto.");
       return;
     }
+    let url: string | null = null;
     try {
-      const parsed = new URL(url);
+      const parsed = new URL(raw);
       if (parsed.protocol !== "https:") throw new Error();
+      url = normalizeImageUrl(raw);
+      if (!url || new URL(url).protocol !== "https:") throw new Error();
     } catch {
       setError("Cada imagen necesita una URL valida (https).");
+      return;
+    }
+    if (images.includes(url)) {
+      setError("Esa imagen ya esta en la lista.");
       return;
     }
     setError(null);
@@ -695,13 +703,13 @@ export function ArticuloNuevoForm({
               key={`${u}-${i}`}
               className="flex items-center gap-3 rounded-lg border border-coffee/20 px-3 py-2"
             >
-              <Image
+              <SafeImage
                 src={u}
                 alt={`Vista previa de la imagen ${i + 1}`}
-                width={64}
-                height={64}
-                unoptimized
-                className="h-16 w-16 rounded-md border border-coffee/15 object-cover"
+                className="h-16 w-16 shrink-0 rounded-md border border-coffee/15 object-cover"
+                fallback={
+                  <span className="h-16 w-16 shrink-0 rounded-md border border-coffee/15 bg-muted" />
+                }
               />
               <span className="min-w-0 flex-1 truncate text-xs text-coffee-deep">
                 {u}

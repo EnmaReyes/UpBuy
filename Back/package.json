@@ -20,6 +20,7 @@
     "db:verify-home": "node scripts/verifyHomeSectionsMigration.js",
     "db:seed-home": "node scripts/seedHomeSections.js",
     "db:backfill-slugs": "node scripts/backfillProductSlugs.js",
+    "db:normalize-images": "node scripts/normalizeImageUrls.js",
     "db:migrate:admin": "node scripts/migrateAdminSecurity.js",
     "db:migrate:campaigns": "node scripts/migrateCampaignSchema.js",
     "db:migrate:newsletter": "node scripts/migrateNewsletter.js",

@@ -25,6 +25,11 @@ const HttpError = require("../../Utils/HttpError.js");
 const { createLogger } = require("../../Utils/logger.js");
 const { normalizePromotionVideos } = require("../../Utils/promotionVideos.js");
 const {
+  normalizeImageUrl,
+  verifyImageUrl,
+} = require("../../Utils/imageUrls.js");
+const { isTest } = require("../../config.js");
+const {
   normalizeProductSlug,
   normalizeColors,
   normalizeSourceUrl,
@@ -56,7 +61,7 @@ const normalizeCreateImages = (images) => {
   const result = [];
   for (const entry of images) {
     const raw = typeof entry === "string" ? entry : entry?.url;
-    const url = String(raw || "").trim();
+    const url = normalizeImageUrl(raw);
     if (!url) throw new HttpError(400, "Cada imagen necesita una URL");
 
     let parsed;
@@ -73,6 +78,44 @@ const normalizeCreateImages = (images) => {
     result.push(url);
   }
   return result;
+};
+
+// Traduce el fallo de verificacion de una URL a un mensaje claro para el
+// panel. Google Drive suele fallar cuando el archivo no es publico o cuando
+// el admin copio una URL de su propia sesion.
+const describeImageFailure = (url, result) => {
+  const reason = String(result?.reason || "");
+  if (reason === "not_image") {
+    return `La imagen ${url} no es publica: el enlace devuelve una pagina en vez de una imagen. Si es de Google Drive, comparte el archivo como "Cualquier persona con el enlace".`;
+  }
+  if (reason.startsWith("http_")) {
+    const status = reason.slice("http_".length);
+    return `No se pudo cargar la imagen ${url} (respondio ${status}). Verifica que el enlace sea publico y que el archivo exista.`;
+  }
+  if (reason === "too_large") {
+    return `La imagen ${url} es demasiado pesada (maximo 15 MB).`;
+  }
+  if (reason === "timeout") {
+    return `La imagen ${url} tardo demasiado en responder. Intenta con un enlace mas ligero o de otro host.`;
+  }
+  return `No se pudo verificar la imagen ${url}. Usa un enlace https publico que apunte directo a una imagen.`;
+};
+
+// Antes de guardar se comprueba que cada URL entregue una imagen publica.
+// En pruebas se omite para no depender de la red.
+const assertVerifiedImages = async (urls) => {
+  if (isTest) return;
+  const list = [...new Set(urls.filter(Boolean))];
+  if (list.length === 0) return;
+
+  const results = await Promise.all(list.map((url) => verifyImageUrl(url)));
+  const failedIndex = results.findIndex((result) => !result.ok);
+  if (failedIndex >= 0) {
+    throw new HttpError(
+      400,
+      describeImageFailure(list[failedIndex], results[failedIndex]),
+    );
+  }
 };
 
 const toInt = (value, fallback = 0) => {
@@ -347,6 +390,7 @@ const createProduct = async ({ patch = {}, uid = null, ip = null } = {}) => {
   }
 
   const images = normalizeCreateImages(patch.images);
+  await assertVerifiedImages(images);
   const sourceUrl = normalizeSourceUrl(patch.sourceUrl);
   const sizes = normalizeSizes(patch.sizes);
   const colors = normalizeColors(patch.colors);
@@ -619,7 +663,7 @@ const normalizeImages = (images) => {
 
   for (const entry of images) {
     const raw = typeof entry === "string" ? entry : entry?.url;
-    const url = String(raw || "").trim();
+    const url = normalizeImageUrl(raw);
     if (!url) throw new HttpError(400, "Cada imagen necesita una URL");
 
     let parsed;
@@ -642,6 +686,7 @@ const normalizeImages = (images) => {
 // PUT /api/admin/products/:id/images
 const setImages = async ({ productId, images } = {}) => {
   const normalized = normalizeImages(images);
+  await assertVerifiedImages(normalized.map((image) => image.url));
 
   await sequelize.transaction(async (transaction) => {
     const product = await Product.findByPk(productId, { transaction });

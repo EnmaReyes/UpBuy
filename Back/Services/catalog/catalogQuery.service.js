@@ -30,6 +30,7 @@ const HttpError = require("../../Utils/HttpError.js");
 const {
   normalizePromotionVideos,
 } = require("../../Utils/promotionVideos.js");
+const { normalizeImageUrl } = require("../../Utils/imageUrls.js");
 const {
   normalizeProductSlug,
   normalizeColors,
@@ -43,6 +44,24 @@ const NEW_ARRIVAL_WINDOW_DAYS = 30;
 
 const toArray = (value) => (Array.isArray(value) ? value : []);
 
+// Reescribe enlaces de Google Drive a su CDN publico estable. Se aplica
+// tambien al leer para que el catalogo publico y el panel no dependan de que
+// el backfill ya se haya ejecutado.
+const normalizeImageList = (value) =>
+  toArray(value)
+    .map((image) =>
+      normalizeImageUrl(typeof image === "string" ? image : image?.url),
+    )
+    .filter(Boolean);
+
+const normalizeGallery = (gallery) =>
+  Array.isArray(gallery)
+    ? gallery.map((image) => ({
+        ...image,
+        url: normalizeImageUrl(image?.url) || image?.url,
+      }))
+    : gallery;
+
 // Forma publica del producto: sin cost ni markup.
 const publicShape = (product, extra = {}) => {
   const json = product.toJSON ? product.toJSON() : product;
@@ -54,7 +73,7 @@ const publicShape = (product, extra = {}) => {
     slug: json.slug,
     name: json.name,
     description: json.description,
-    images: toArray(json.images),
+    images: normalizeImageList(json.images),
     promotionVideos: toArray(json.promotionVideos),
     price: resultado.precioFinal,
     priceBase: resultado.precioOriginal,
@@ -349,6 +368,8 @@ const listAdmin = async ({
 
       return {
         ...json,
+        images: normalizeImageList(json.images),
+        gallery: normalizeGallery(json.gallery),
         precio: resultado.precioFinal,
         precioOriginal: resultado.precioOriginal,
         descuentoPorcentaje: resultado.descuentoPorcentaje,
@@ -444,6 +465,8 @@ const getAdmin = async (id) => {
   const resultado = resolveProductPrice(json);
   return {
     ...json,
+    images: normalizeImageList(json.images),
+    gallery: normalizeGallery(json.gallery),
     precio: resultado.precioFinal,
     precioOriginal: resultado.precioOriginal,
     descuentoPorcentaje: resultado.descuentoPorcentaje,

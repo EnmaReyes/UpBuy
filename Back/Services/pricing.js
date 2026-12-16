@@ -1,6 +1,7 @@
 const { Product } = require("../DataBase/models/index.js");
 const HttpError = require("../Utils/HttpError.js");
 const { normalizeAttributeValue } = require("../Utils/attributes.js");
+const { normalizeImageUrl } = require("../Utils/imageUrls.js");
 const {
   loadProductVariations,
   findExactVariation,
@@ -35,9 +36,12 @@ const toArray = (value) => {
 };
 
 const firstImage = (value) => {
-  if (Array.isArray(value)) return value[0] || null;
-  if (typeof value === "string" && value.trim()) return value;
-  return null;
+  const raw = Array.isArray(value)
+    ? value[0] || null
+    : typeof value === "string" && value.trim()
+      ? value
+      : null;
+  return raw ? normalizeImageUrl(raw) || null : null;
 };
 
 const parseQuantity = (quantity) => {

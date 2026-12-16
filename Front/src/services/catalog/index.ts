@@ -1,4 +1,5 @@
 import { apiFetch, ApiError } from "@/services/api/client";
+import { normalizeImageUrl } from "@/lib/image-url";
 import { CATALOG_TAG, categoriesTag, productTag } from "@/services/catalog/tags";
 import type {
   CatalogQuery,
@@ -66,14 +67,16 @@ export function getCoverImage(product: {
 }): string | null {
   const first = product.images?.[0];
   if (!first) return null;
-  if (typeof first === "string") return first || null;
-  return first.url ?? null;
+  const raw = typeof first === "string" ? first : first.url;
+  return normalizeImageUrl(raw);
 }
 
 /** Normaliza `images` a una lista de URLs válidas. */
 export function getImageUrls(images?: ProductImageRef[]): string[] {
   if (!images) return [];
   return images
-    .map((image) => (typeof image === "string" ? image : image?.url ?? null))
+    .map((image) =>
+      normalizeImageUrl(typeof image === "string" ? image : image?.url),
+    )
     .filter((url): url is string => Boolean(url));
 }

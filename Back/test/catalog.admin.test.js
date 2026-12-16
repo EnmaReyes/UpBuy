@@ -276,6 +276,31 @@ test("restaurar imágenes deshace el override y vuelve al proveedor", async (t) 
   });
 });
 
+test("guardar imagenes normaliza enlaces de Drive a su URL publica", async (t) => {
+  if (skipIfNoDb(t)) return;
+
+  await withTempSupplier(async (supplier) => {
+    const externalId = `drive-${Date.now()}`;
+    const supplierProduct = await createSupplierProduct(supplier, externalId);
+    const product = await publishSupplierProduct({
+      supplierProductId: supplierProduct.id,
+    });
+
+    const sessionUrl =
+      "https://lh3.google.com/u/0/d/1jlaC46L7P5HgJ8XRZfo0WfbbnbINh-Ir=w1920-h912-iv1?auditContext=prefetch";
+    const canonical =
+      "https://lh3.googleusercontent.com/d/1jlaC46L7P5HgJ8XRZfo0WfbbnbINh-Ir=w1600";
+
+    const updated = await catalogAdmin.setImages({
+      productId: product.id,
+      images: [{ url: sessionUrl }],
+    });
+
+    assert.deepEqual(updated.images, [canonical]);
+    assert.equal(updated.gallery[0].url, canonical);
+  });
+});
+
 test("la bandeja global muestra los no publicados de todos los proveedores", async (t) => {
   if (skipIfNoDb(t)) return;
 

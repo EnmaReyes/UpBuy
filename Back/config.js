@@ -404,6 +404,8 @@ const resolveDialect = (explicit, url) => {
 const DB_DIALECT = resolveDialect(process.env.DB_DIALECT, DATABASE_URL);
 
 module.exports = {
+  // True bajo `node --test`: las pruebas no deben salir a la red.
+  isTest,
   FRONTEND_URL,
   FRONTEND_URLS,
   // Secreto compartido para que el backend invalide el cache del front
