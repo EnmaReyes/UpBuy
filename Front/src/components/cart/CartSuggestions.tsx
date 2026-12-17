@@ -12,15 +12,14 @@ import type { CartRecommendations } from "@/types/catalog";
 
 // Sugerencias del carrito.
 //
-// El backend agrupa los productos por proveedor mayorista y devuelve piezas
-// del mayorista dominante. Aquí solo se muestra el aviso y las tarjetas: el
-// mayorista en sí nunca se nombra.
+// El backend agrupa las piezas compatibles y devuelve las que mejor combinan
+// con el carrito. La UI nunca nombra el origen ni la logística interna: el
+// envío se presenta siempre como un solo envío de UPBUY.
 //
-// - Con subtotal bajo el umbral de envío gratis, el aviso se plantea como
-//   ahorro de envío.
+// - Con subtotal bajo el umbral de envío gratis, el aviso invita a completar
+//   el envío gratis con piezas que llegan en el mismo pedido.
 // - Con subtotal alto, la recomendación es suave y se puede descartar.
-// - Nunca se muestra si el backend no devuelve sugerencias (sin mayorista o
-//   sin productos disponibles).
+// - Nunca se muestra si el backend no devuelve sugerencias.
 
 const DEBOUNCE_MS = 300;
 
@@ -110,7 +109,7 @@ export function CartSuggestions() {
             className="font-heading text-base font-semibold text-carbon"
           >
             {belowThreshold
-              ? "Ahorra el envío con piezas del mismo proveedor"
+              ? "Completa tu envío gratis"
               : "Completa tu pedido"}
           </h2>
           <p
@@ -118,10 +117,10 @@ export function CartSuggestions() {
             className="mt-1 text-sm leading-relaxed text-muted-foreground"
           >
             {belowThreshold
-              ? `Te faltan ${formatPrice(remaining)} para envío gratis. Estas piezas salen del mismo origen que tu carrito, así no se divide el despacho.`
+              ? `Te faltan ${formatPrice(remaining)} para envío gratis. Suma estas piezas y recíbelas en un mismo envío de UPBUY.`
               : multipleSuppliers
-                ? "Tu carrito combina varios orígenes de despacho. Estas piezas vienen del mismo proveedor que la mayoría de tu pedido."
-                : "Piezas que se despachan junto con tu pedido, del mismo proveedor."}
+                ? "Estas piezas pueden viajar en el mismo envío de tu pedido."
+                : "Piezas que llegan junto con tu pedido, en un solo envío de UPBUY."}
           </p>
         </div>
 
