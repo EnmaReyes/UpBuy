@@ -118,6 +118,48 @@ export default async function AdminDashboardPage() {
         })}
       </section>
 
+      {data.stats.guestMetrics ? (
+        <section
+          aria-label="Conversión de invitados"
+          className="grid gap-3 sm:grid-cols-3"
+        >
+          <article className="rounded-xl border border-border bg-card p-4">
+            <p className="text-xs font-semibold tracking-[0.12em] text-coffee-deep uppercase">
+              Compras de invitados
+            </p>
+            <p className="mt-2 font-heading text-2xl font-bold text-carbon [font-variant-numeric:tabular-nums]">
+              {data.stats.guestMetrics.guestPurchases}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {data.stats.guestMetrics.guestOrders} sin afiliar ·{" "}
+              {data.stats.guestMetrics.guestShare}% de los pedidos
+            </p>
+          </article>
+          <article className="rounded-xl border border-border bg-card p-4">
+            <p className="text-xs font-semibold tracking-[0.12em] text-coffee-deep uppercase">
+              Invitados afiliados
+            </p>
+            <p className="mt-2 font-heading text-2xl font-bold text-carbon [font-variant-numeric:tabular-nums]">
+              {data.stats.guestMetrics.claimedGuestOrders}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Pedidos invitados vinculados a una cuenta
+            </p>
+          </article>
+          <article className="rounded-xl border border-border bg-card p-4">
+            <p className="text-xs font-semibold tracking-[0.12em] text-coffee-deep uppercase">
+              Tasa de afiliación
+            </p>
+            <p className="mt-2 font-heading text-2xl font-bold text-carbon [font-variant-numeric:tabular-nums]">
+              {data.stats.guestMetrics.affiliationRate}%
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Sobre el total de compras de invitados
+            </p>
+          </article>
+        </section>
+      ) : null}
+
       {/* Resumen de ventas (ADM-6): serie del mes y anillo por proveedor. */}
       <section
         aria-labelledby="sales-summary-title"

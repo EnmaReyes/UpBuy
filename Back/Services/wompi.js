@@ -14,7 +14,11 @@ const {
   SUPPLIER_SLUG,
 } = require("../DataBase/models/enums.js");
 const { registerPayment } = require("./payments.js");
-const { getOrderForUser } = require("./orders.js");
+const {
+  getOrderForAccess,
+  findAccessibleOrder,
+  releaseExpiredReservations,
+} = require("./orders.js");
 const {
   resolveOrderProvider,
 } = require("./orders/providerRouting.service.js");
@@ -382,7 +386,7 @@ const applyProviderTransaction = async ({
 
 // POST /api/orders/:id/payment — crea (o reutiliza) el intento de pago y
 // devuelve la URL de Web Checkout.
-const createCheckoutForOrder = async ({ orderId, userId }) => {
+const createCheckoutForOrder = async ({ orderId, access }) => {
   assertUuid(orderId, "pedido");
 
   if (!isCheckoutConfigured()) {
@@ -405,10 +409,13 @@ const createCheckoutForOrder = async ({ orderId, userId }) => {
     );
   }
 
-  const order = await Order.findOne({ where: { id: orderId, userId } });
-  if (!order) {
-    throw new HttpError(404, "Pedido no encontrado");
-  }
+  // Antes de cobrar se resuelven las reservas vencidas: un pedido impago que
+  // supero el plazo ya no debe poder iniciar/pagar en linea.
+  await releaseExpiredReservations();
+
+  // `access` viene de la sesion o de la cookie de invitado; el servicio de
+  // pedidos decide si esa credencial autoriza este pedido concreto.
+  const order = await findAccessibleOrder({ orderId, access });
   if (order.fulfillmentStatus !== FULFILLMENT_STATUS.PENDING_PAYMENT) {
     throw new HttpError(409, "El pedido ya no está pendiente de pago");
   }
@@ -704,13 +711,10 @@ const handleWebhook = async (event, headerChecksum) => {
 
 // POST /api/orders/:id/payment/verify — respaldo del webhook (y util para
 // probar en localhost, donde Wompi no puede alcanzar el webhook).
-const verifyOrderPayment = async ({ orderId, userId, transactionId }) => {
+const verifyOrderPayment = async ({ orderId, access, transactionId }) => {
   assertUuid(orderId, "pedido");
 
-  const order = await Order.findOne({ where: { id: orderId, userId } });
-  if (!order) {
-    throw new HttpError(404, "Pedido no encontrado");
-  }
+  const order = await findAccessibleOrder({ orderId, access });
 
   const providerTransaction = await fetchTransaction(transactionId);
 
@@ -757,10 +761,9 @@ const verifyOrderPayment = async ({ orderId, userId, transactionId }) => {
       applied: false,
       reason: "ya_procesado",
       status: payment.status,
-      order: await getOrderForUser({
+      order: await getOrderForAccess({
         orderId: order.id,
-        userId,
-        admin: false,
+        access,
       }),
     };
   }
@@ -787,10 +790,9 @@ const verifyOrderPayment = async ({ orderId, userId, transactionId }) => {
     applied: result.applied,
     reason: result.reason,
     status: result.status || payment.status,
-    order: await getOrderForUser({
+    order: await getOrderForAccess({
       orderId: order.id,
-      userId,
-      admin: false,
+      access,
     }),
   };
 };

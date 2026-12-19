@@ -124,6 +124,16 @@ const googleLogin = async (req, res) => {
       }
     }
 
+    // Google entrego un correo verificado (email_verified === true): se deja
+    // constancia para permitir afiliar pedidos invitados sin OTP cuando el
+    // correo coincide, siempre con confirmacion explicita del cliente.
+    if (user.emailVerifiedProvider !== "google" || !user.emailVerifiedAt) {
+      await user.update({
+        emailVerifiedProvider: "google",
+        emailVerifiedAt: user.emailVerifiedAt || new Date(),
+      });
+    }
+
     // Los administradores pasan por el mismo segundo factor que el login local.
     if (await beginAdminLogin(req, res, user)) return res;
 
@@ -238,6 +248,18 @@ const facebookLogin = async (req, res) => {
         }
         user = raced;
       }
+    }
+
+    // Facebook entrega el correo de la cuenta validada contra Graph API. Se
+    // registra como correo verificado por proveedor para la afiliacion.
+    if (
+      user.emailVerifiedProvider !== "facebook" ||
+      !user.emailVerifiedAt
+    ) {
+      await user.update({
+        emailVerifiedProvider: "facebook",
+        emailVerifiedAt: user.emailVerifiedAt || new Date(),
+      });
     }
 
     // Los administradores pasan por el mismo segundo factor que el login local.

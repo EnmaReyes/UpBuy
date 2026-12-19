@@ -49,6 +49,7 @@ const { createLogger } = require("../Utils/logger.js");
 const { assertUuid } = require("../Utils/ids.js");
 const { STOCK_RESERVATION_ENABLED } = require("../config.js");
 const { calculateShipping } = require("./shippingService.js");
+const { normalizePhoneForMatch } = require("../Utils/contact.js");
 
 const log = createLogger("orders");
 
@@ -88,6 +89,9 @@ const validateShipping = (shipping = {}) => {
     city: trim(shipping.city).slice(0, 100),
     department: trim(shipping.department).slice(0, 100),
     postalCode: trim(shipping.postalCode).slice(0, 20) || null,
+    // La referencia no tiene columna propia en `orders`: viaja dentro de
+    // `addressSnapshot` para que el courier reciba la indicacion del comprador.
+    reference: trim(shipping.reference).slice(0, 255) || null,
     notes: trim(shipping.notes) || null,
   };
 
@@ -278,16 +282,37 @@ const detectStockConflicts = async (order, transaction) => {
   return conflicts;
 };
 
-// Libera las reservas vencidas (lazy: se ejecuta al crear un pedido).
-// No hay cron en Vercel, por eso la expiracion se resuelve bajo demanda.
-// Con la reserva desactivada no hay nada que liberar.
-const releaseExpiredReservations = async (transaction) => {
-  if (!STOCK_RESERVATION_ENABLED) return 0;
+// Libera las reservas vencidas y expira los pedidos Wompi impagos
+// (lazy: se ejecuta al crear un pedido y tambien desde el cron).
+// No hay workers permanentes en Vercel: la expiracion se resuelve bajo
+// demanda y en la corrida del cron.
+//
+// Un pedido Wompi pendiente se cancela cuando:
+//   - su reserva de stock vencio (stockReservedUntil < ahora), o
+//   - supero STOCK_RESERVATION_MINUTES desde su creacion sin pago.
+// Solo se libera stock si la reserva estaba activa de verdad.
+const expireReservationsInTransaction = async (transaction) => {
+  const now = new Date();
+  const cutoff = new Date(
+    now.getTime() - STOCK_RESERVATION_MINUTES * 60 * 1000,
+  );
 
   const expired = await Order.findAll({
     where: {
       fulfillmentStatus: FULFILLMENT_STATUS.PENDING_PAYMENT,
-      stockReservedUntil: { [Op.ne]: null, [Op.lt]: new Date() },
+      paymentState: PAYMENT_STATE.UNPAID,
+      [Op.or]: [
+        { stockReservedUntil: { [Op.ne]: null, [Op.lt]: now } },
+        {
+          paymentMethodCode: PAYMENT_METHOD_CODE.WOMPI,
+          createdAt: { [Op.lt]: cutoff },
+        },
+        {
+          paymentMethodCode: null,
+          channel: SALE_CHANNEL.WEB,
+          createdAt: { [Op.lt]: cutoff },
+        },
+      ],
     },
     transaction,
     lock: transaction.LOCK.UPDATE,
@@ -295,7 +320,9 @@ const releaseExpiredReservations = async (transaction) => {
   });
 
   for (const order of expired) {
-    await releaseOrderStock(order, transaction);
+    if (STOCK_RESERVATION_ENABLED && order.stockReservedUntil) {
+      await releaseOrderStock(order, transaction);
+    }
 
     order.fulfillmentStatus = FULFILLMENT_STATUS.CANCELLED;
     order.cancelledAt = new Date();
@@ -308,13 +335,29 @@ const releaseExpiredReservations = async (transaction) => {
         kind: HISTORY_KIND.LOGISTICA,
         fromStatus: FULFILLMENT_STATUS.PENDING_PAYMENT,
         toStatus: FULFILLMENT_STATUS.CANCELLED,
-        note: "Reserva de stock expirada",
+        note: "Reserva de stock o plazo de pago expirado",
       },
       { transaction },
     );
   }
 
   return expired.length;
+};
+
+const releaseExpiredReservations = async (transaction) => {
+  if (transaction) {
+    return expireReservationsInTransaction(transaction);
+  }
+
+  const own = await sequelize.transaction();
+  try {
+    const count = await expireReservationsInTransaction(own);
+    await own.commit();
+    return count;
+  } catch (error) {
+    await own.rollback();
+    throw error;
+  }
 };
 
 const ORDER_INCLUDE = [
@@ -351,6 +394,83 @@ const getOrderForUser = async ({ orderId, userId, admin = false, transaction }) 
   // El backend decide si el pedido es cancelable; el front solo pinta el
   // boton. Asi la regla vive en un solo lugar.
   json.canCancel = canCustomerCancel(order);
+  return json;
+};
+
+// Traduce la credencial del comprador (sesion o invitado) al filtro que
+// autoriza un pedido concreto. El invitado solo existe para los IDs que su
+// cookie trae firmados; no se consulta por `userId = null` para no abrir los
+// pedidos de otros invitados.
+const orderAccessWhere = (orderId, access) => {
+  assertUuid(orderId, "pedido");
+
+  if (access?.userId) {
+    // Si el navegador conserva la cookie de invitado de este pedido, el
+    // usuario recien autenticado puede seguir viendolo mientras siga sin
+    // dueño. Una vez afiliado a otra cuenta, la cookie deja de servir.
+    const guestFallback =
+      Array.isArray(access.guestOrderIds) &&
+      access.guestOrderIds.includes(orderId);
+    if (guestFallback) {
+      return {
+        id: orderId,
+        [Op.or]: [{ userId: access.userId }, { userId: null }],
+      };
+    }
+    return { id: orderId, userId: access.userId };
+  }
+
+  if (
+    Array.isArray(access?.guestOrderIds) &&
+    access.guestOrderIds.includes(orderId)
+  ) {
+    return { id: orderId };
+  }
+
+  throw new HttpError(404, "Pedido no encontrado");
+};
+
+// Instancia cruda del pedido para los servicios que van a escribir o cobrar
+// (Wompi). Nunca debe devolverse directo al cliente.
+const findAccessibleOrder = async ({ orderId, access, transaction }) => {
+  const where = orderAccessWhere(orderId, access);
+  const order = await Order.findOne({
+    where,
+    ...(transaction ? { transaction } : {}),
+  });
+  if (!order) {
+    throw new HttpError(404, "Pedido no encontrado");
+  }
+  return order;
+};
+
+// Detalle del pedido para el comprador autenticado o para el invitado con
+// credencial del pedido. El invitado no puede cancelar en esta fase.
+const getOrderForAccess = async ({ orderId, access, transaction }) => {
+  const where = orderAccessWhere(orderId, access);
+
+  const order = await Order.findOne({
+    where,
+    include: ORDER_INCLUDE,
+    ...(transaction ? { transaction } : {}),
+    order: [
+      [{ model: OrderItem, as: "items" }, "createdAt", "ASC"],
+      [{ model: Payment, as: "payments" }, "createdAt", "DESC"],
+      [{ model: OrderStatusHistory, as: "history" }, "createdAt", "ASC"],
+    ],
+  });
+
+  if (!order) {
+    throw new HttpError(404, "Pedido no encontrado");
+  }
+
+  const json = order.toJSON();
+  json.payments = (json.payments || []).map(({ rawPayload, ...safe }) => safe);
+  json.canCancel =
+    Boolean(access?.userId) &&
+    Boolean(order.userId) &&
+    order.userId === access.userId &&
+    canCustomerCancel(order);
   return json;
 };
 
@@ -541,6 +661,7 @@ const createOrderCore = async ({
         discountTotal,
         total,
         ...shippingData,
+        phoneNormalized: normalizePhoneForMatch(shippingData.phone),
         // Direccion congelada: el pedido no depende de que el usuario
         // cambie despues su direccion en el perfil.
         addressSnapshot: buildAddressSnapshot({
@@ -621,44 +742,69 @@ const createOrderCore = async ({
       });
     }
 
-    const full = await getOrderForUser({
-      orderId: order.id,
-      userId,
-      admin: !userId,
-      transaction,
-    });
+    // Las ventas manuales se devuelven al admin con la vista completa. El
+    // pedido web de invitado usa la vista de comprador: sin payload crudo de
+    // pagos y con `canCancel = false`.
+    const full = manual
+      ? await getOrderForUser({
+          orderId: order.id,
+          userId,
+          admin: !userId,
+          transaction,
+        })
+      : await getOrderForAccess({
+          orderId: order.id,
+          access: userId ? { userId } : { guestOrderIds: [order.id] },
+          transaction,
+        });
 
     await transaction.commit();
 
     // Notificacion para el cliente (no bloquea si falla). Las ventas manuales
     // no tienen usuario de tienda, por eso se omiten.
-    if (notify && userId) {
-      try {
-        const { createNotification } = require("./notifications.js");
-        await createNotification({
-          userId,
-          tipo: "pedido",
-          titulo: `Pedido ${full.orderNumber} registrado`,
-          texto:
-            "Recibimos tu pedido. Te contactaremos para coordinar el pago y la entrega.",
-          to: `/pedido/${full.id}`,
-          clave: `pedido:${full.id}:creado`,
-        });
-      } catch (error) {
-        log.error("No se pudo crear la notificación del pedido", {
-          orderId: full.id,
-          error: error.message,
-        });
+    if (notify) {
+      if (userId) {
+        try {
+          const { createNotification } = require("./notifications.js");
+          await createNotification({
+            userId,
+            tipo: "pedido",
+            titulo: `Pedido ${full.orderNumber} registrado`,
+            texto:
+              "Recibimos tu pedido. Te contactaremos para coordinar el pago y la entrega.",
+            to: `/pedido/${full.id}`,
+            clave: `pedido:${full.id}:creado`,
+          });
+        } catch (error) {
+          log.error("No se pudo crear la notificación del pedido", {
+            orderId: full.id,
+            error: error.message,
+          });
+        }
       }
 
-      // Aviso al administrador por cada compra web. En bloque separado: si
-      // la notificación al cliente falla, el admin igual se entera (y al
-      // revés), y ninguna de las dos rompe la compra.
+      // Aviso al administrador por cada compra web (incluidos invitados). En
+      // bloque separado: si la notificación al cliente falla, el admin igual
+      // se entera (y al revés), y ninguna de las dos rompe la compra.
       try {
         const { notifyAdminsOfNewOrder } = require("./notifications.js");
         await notifyAdminsOfNewOrder(full);
       } catch (error) {
         log.error("No se pudo avisar la compra al administrador", {
+          orderId: full.id,
+          error: error.message,
+        });
+      }
+
+      // Correo transaccional de compra al correo del snapshot (exista o no
+      // usuario). Si el correo no esta configurado, el servicio lo omite.
+      try {
+        const {
+          sendOrderConfirmationEmail,
+        } = require("./orderEmails.js");
+        await sendOrderConfirmationEmail(full);
+      } catch (error) {
+        log.error("No se pudo enviar el correo de la compra", {
           orderId: full.id,
           error: error.message,
         });
@@ -687,8 +833,8 @@ const parseDiscount = (value, subtotal) => {
 };
 
 // Rellena los datos de envio que falten con el perfil y la direccion
-// principal. El checkout puede mandar todo (invitado no: exige sesion) o solo
-// los items y dejar que el servidor use lo que el comprador ya guardo.
+// principal. El invitado no tiene perfil: su formulario debe traer el snapshot
+// completo y `validateShipping` lo exige despues.
 const hydrateShippingFromProfile = async (userId, shipping = {}) => {
   if (!userId) return shipping;
 
@@ -1137,6 +1283,8 @@ module.exports = {
   previewManualOrder,
   cancelOrder,
   getOrderForUser,
+  getOrderForAccess,
+  findAccessibleOrder,
   listOrdersForUser,
   getPublicTracking,
   releaseExpiredReservations,

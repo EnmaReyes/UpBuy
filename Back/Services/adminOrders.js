@@ -8,6 +8,7 @@ const {
   OrderFulfillment,
   SyncLog,
   Usuarios,
+  AuditLog,
 } = require("../DataBase/models/index.js");
 const {
   FULFILLMENT_STATUS,
@@ -113,6 +114,14 @@ const parseOffset = (offset) => Math.max(Number(offset) || 0, 0);
 
 // Construye el WHERE de la lista administrativa. Se comparte con la
 // exportacion CSV para que ambos usen exactamente los mismos filtros.
+const BUYER_TYPES = ["registered", "guest", "claimed_guest"];
+
+const buyerTypeFor = (data) => {
+  if (data?.claimedAt) return "claimed_guest";
+  if (data?.userId) return "registered";
+  return "guest";
+};
+
 const buildOrderWhere = ({
   status,
   paymentStatus,
@@ -121,11 +130,27 @@ const buildOrderWhere = ({
   paymentMethodCode,
   provider,
   outOfSync,
+  buyerType,
   q,
   from,
   to,
 } = {}) => {
   const where = {};
+
+  if (buyerType) {
+    if (!BUYER_TYPES.includes(buyerType)) {
+      throw new HttpError(400, "Tipo de comprador inválido");
+    }
+    if (buyerType === "registered") {
+      where.userId = { [Op.ne]: null };
+      where.claimedAt = null;
+    } else if (buyerType === "guest") {
+      where.userId = null;
+      where.claimedAt = null;
+    } else {
+      where.claimedAt = { [Op.ne]: null };
+    }
+  }
 
   if (status) {
     if (!FULFILLMENT_STATUS_VALUES.includes(status)) {
@@ -177,12 +202,21 @@ const buildOrderWhere = ({
   const search = String(q || "").trim();
   if (search) {
     const term = `%${search}%`;
-    where[Op.or] = [
+    const digits = search.replace(/\D+/g, "");
+    const or = [
       { orderNumber: { [Op.iLike]: term } },
       { email: { [Op.iLike]: term } },
       { phone: { [Op.iLike]: term } },
       { recipientName: { [Op.iLike]: term } },
     ];
+    // Busqueda por UUID exacto (sin castear toda la columna).
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search)) {
+      or.push({ id: search });
+    }
+    if (digits) {
+      or.push({ phoneNormalized: { [Op.iLike]: `%${digits}%` } });
+    }
+    where[Op.or] = or;
   }
 
   if (from || to) {
@@ -203,6 +237,7 @@ const listOrdersAdmin = async ({
   paymentMethodCode,
   provider,
   outOfSync,
+  buyerType,
   q,
   from,
   to,
@@ -217,6 +252,7 @@ const listOrdersAdmin = async ({
     paymentMethodCode,
     provider,
     outOfSync,
+    buyerType,
     q,
     from,
     to,
@@ -264,6 +300,7 @@ const listOrdersAdmin = async ({
       const data = order.toJSON();
       delete data.providerStatus;
       data.fulfillment = buildFulfillmentSummary(data.fulfillments);
+      data.buyerType = buyerTypeFor(data);
       return data;
     }),
     total: count,
@@ -327,6 +364,7 @@ const listRecentWebOrders = async ({ since } = {}) => {
   const orders = rows.map((order) => {
     const data = order.toJSON();
     delete data.providerStatus;
+    data.buyerType = buyerTypeFor(data);
     return data;
   });
 
@@ -530,14 +568,42 @@ const decorateAdminOrder = (order, syncLogs = []) => {
   data.allowedTransitions = allowedFulfillmentTransitions(
     data.fulfillmentStatus,
   );
+  data.buyerType = buyerTypeFor(data);
 
   return data;
 };
 
 const getOrderAdminDetail = async (orderId) => {
   const order = await getOrderAdmin(orderId);
-  const syncLogs = await listOrderSyncHistory(order.id);
-  return decorateAdminOrder(order, syncLogs);
+  const [syncLogs, claimLogs] = await Promise.all([
+    listOrderSyncHistory(order.id),
+    AuditLog.findAll({
+      where: { entity: "order", entityId: order.id, action: "claimed" },
+      include: [
+        {
+          model: Usuarios,
+          as: "actor",
+          attributes: ["id", "username", "email"],
+        },
+      ],
+      order: [["createdAt", "ASC"]],
+    }),
+  ]);
+  const data = decorateAdminOrder(order, syncLogs);
+  data.claims = claimLogs.map((entry) => ({
+    id: entry.id,
+    createdAt: entry.createdAt,
+    method: entry.after?.claimMethod || null,
+    note: entry.note || null,
+    actor: entry.actor
+      ? {
+          id: entry.actor.id,
+          username: entry.actor.username,
+          email: entry.actor.email,
+        }
+      : null,
+  }));
+  return data;
 };
 
 // PATCH /api/admin/orders/:id/status
@@ -773,7 +839,15 @@ const updateTracking = async ({
 
 // GET /api/admin/orders/stats — resumen para el tablero
 const orderStats = async () => {
-  const [statusRows, paymentRows, ordersToday] = await Promise.all([
+  const [
+    statusRows,
+    paymentRows,
+    ordersToday,
+    guestUnclaimed,
+    guestClaimed,
+    registeredOrders,
+    totalOrdersCount,
+  ] = await Promise.all([
     Order.findAll({
       attributes: [
         "fulfillmentStatus",
@@ -794,6 +868,10 @@ const orderStats = async () => {
       raw: true,
     }),
     Order.count({ where: { createdAt: { [Op.gte]: startOfTodayBogota() } } }),
+    Order.count({ where: { userId: null, claimedAt: null } }),
+    Order.count({ where: { claimedAt: { [Op.ne]: null } } }),
+    Order.count({ where: { userId: { [Op.ne]: null }, claimedAt: null } }),
+    Order.count(),
   ]);
 
   const byStatus = FULFILLMENT_STATUS_VALUES.reduce((acc, value) => {
@@ -826,9 +904,22 @@ const orderStats = async () => {
     0,
   );
 
+  const guestPurchases = guestUnclaimed + guestClaimed;
+  const percent = (part, total) =>
+    total > 0 ? Math.round((part / total) * 1000) / 10 : 0;
+
   return {
     totalOrders,
     ordersToday,
+    // Metricas de compradores invitados y afiliacion posterior.
+    guestMetrics: {
+      guestOrders: guestUnclaimed,
+      claimedGuestOrders: guestClaimed,
+      guestPurchases,
+      registeredOrders,
+      affiliationRate: percent(guestClaimed, guestPurchases),
+      guestShare: percent(guestPurchases, totalOrdersCount),
+    },
     byStatus,
     byPaymentStatus,
     // Alias en espanol para no romper el panel actual.
@@ -1076,6 +1167,7 @@ const exportOrdersCsv = async ({
   paymentMethodCode,
   provider,
   outOfSync,
+  buyerType,
   q,
   from,
   to,
@@ -1088,6 +1180,7 @@ const exportOrdersCsv = async ({
     paymentMethodCode,
     provider,
     outOfSync,
+    buyerType,
     q,
     from,
     to,
@@ -1123,6 +1216,7 @@ const exportOrdersCsv = async ({
 module.exports = {
   listOrdersAdmin,
   listRecentWebOrders,
+  buyerTypeFor,
   getOrderAdmin,
   getOrderAdminDetail,
   listOrderSyncHistory,

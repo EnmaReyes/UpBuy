@@ -2,9 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError } from "@/services/api/client";
 import { login, register } from "@/services/auth";
+import { safeInternalPath } from "@/lib/safe-url";
 import { AdminMfaForm } from "./AdminMfaForm";
 import { Field, FormMessage, SubmitButton, inputClass } from "./fields";
 import { PasswordInput } from "./PasswordInput";
@@ -20,6 +21,9 @@ type MfaState =
 
 export function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  // Retorno al pedido tras registrarse desde la invitacion post-compra.
+  const requestedPath = safeInternalPath(searchParams?.get("next"));
 
   const [pending, setPending] = useState(false);
   const [socialPending, setSocialPending] = useState(false);
@@ -60,7 +64,7 @@ export function RegisterForm() {
     try {
       await register({ username, email, password });
       await login({ username, password });
-      router.replace("/cuenta/perfil");
+      router.replace(requestedPath ?? "/cuenta/perfil");
       router.refresh();
     } catch (caught) {
       setError(
@@ -204,7 +208,7 @@ export function RegisterForm() {
 
       <SocialLogin
         disabled={pending}
-        requestedPath={null}
+        requestedPath={requestedPath}
         onMfa={handleSocialMfa}
         onStart={() => setError(null)}
         onPendingChange={setSocialPending}
@@ -213,7 +217,11 @@ export function RegisterForm() {
       <p className="mt-6 text-sm text-muted-foreground">
         ¿Ya tienes cuenta?{" "}
         <Link
-          href="/login"
+          href={
+            requestedPath
+              ? `/login?next=${encodeURIComponent(requestedPath)}`
+              : "/login"
+          }
           className="font-semibold text-carbon underline underline-offset-4 hover:text-terracotta-deep"
         >
           Inicia sesión

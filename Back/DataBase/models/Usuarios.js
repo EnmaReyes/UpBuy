@@ -38,6 +38,17 @@ const Usuarios = sequelize.define(
       allowNull: true,
       unique: true,
     },
+    // Proveedor social que verifico el correo de la cuenta (google|facebook).
+    // Permite afiliar pedidos invitados sin OTP cuando el correo coincide y
+    // el cliente confirma explicitamente.
+    emailVerifiedProvider: {
+      type: DataTypes.STRING(20),
+      allowNull: true,
+    },
+    emailVerifiedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
     admin: {
       type: DataTypes.BOOLEAN,
       defaultValue: false,

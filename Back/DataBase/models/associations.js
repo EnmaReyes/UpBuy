@@ -10,6 +10,7 @@ const { OrderItem } = require("./OrderItem.js");
 const { Payment } = require("./Payment.js");
 const { OrderStatusHistory } = require("./OrderStatusHistory.js");
 const { OrderFulfillment } = require("./OrderFulfillment.js");
+const { OrderClaimOtp } = require("./OrderClaimOtp.js");
 const { Notificacion } = require("./Notificacion.js");
 const { Address } = require("./Address.js");
 const { WebhookEvent } = require("./WebhookEvent.js");
@@ -116,6 +117,26 @@ OrderFulfillment.belongsTo(Order, {
 OrderFulfillment.belongsTo(Supplier, {
   foreignKey: "supplierId",
   as: "supplier",
+  targetKey: "id",
+});
+
+// Codigos OTP de afiliacion de pedidos invitados.
+Usuarios.hasMany(OrderClaimOtp, {
+  foreignKey: "userId",
+  as: "claimOtps",
+  sourceKey: "id",
+  onDelete: "CASCADE",
+});
+
+OrderClaimOtp.belongsTo(Usuarios, {
+  foreignKey: "userId",
+  as: "user",
+  targetKey: "id",
+});
+
+OrderClaimOtp.belongsTo(Order, {
+  foreignKey: "orderId",
+  as: "order",
   targetKey: "id",
 });
 

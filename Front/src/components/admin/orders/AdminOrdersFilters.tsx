@@ -4,6 +4,7 @@ import {
   PAYMENT_STATE_LABELS,
 } from "@/types/order";
 import {
+  ADMIN_BUYER_TYPE_LABELS,
   ADMIN_CHANNEL_LABELS,
   ADMIN_PAYMENT_METHOD_CODE_LABELS,
   ADMIN_PROVIDER_LABELS,
@@ -45,7 +46,7 @@ export function AdminOrdersFilters({ filters }: { filters: AdminOrderFilters }) 
               name="q"
               type="search"
               defaultValue={filters.q}
-              placeholder="Número, correo, teléfono o destinatario"
+              placeholder="Número, ID, correo, teléfono o destinatario"
               className={`${fieldClass} pl-9`}
             />
           </div>
@@ -126,6 +127,25 @@ export function AdminOrdersFilters({ filters }: { filters: AdminOrderFilters }) 
                 </option>
               ),
             )}
+          </select>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="orders-buyer-type" className={labelClass}>
+            Tipo de comprador
+          </label>
+          <select
+            id="orders-buyer-type"
+            name="buyerType"
+            defaultValue={filters.buyerType}
+            className={fieldClass}
+          >
+            <option value="">Todos</option>
+            {Object.entries(ADMIN_BUYER_TYPE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </div>
 

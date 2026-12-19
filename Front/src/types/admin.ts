@@ -59,6 +59,14 @@ export type DashboardStats = {
   earnedProfit: number;
   cashIn: number;
   pendingCash: number;
+  guestMetrics?: {
+    guestOrders: number;
+    claimedGuestOrders: number;
+    guestPurchases: number;
+    registeredOrders: number;
+    affiliationRate: number;
+    guestShare: number;
+  };
 };
 
 export type DashboardSalesPoint = {
@@ -256,6 +264,10 @@ export type AdminOrder = {
   id: string;
   orderNumber: string;
   userId: string | null;
+  buyerType?: "registered" | "guest" | "claimed_guest";
+  claimedAt?: string | null;
+  claimMethod?: string | null;
+  claims?: AdminOrderClaim[];
   channel: string;
   paymentMethod: string | null;
   paymentMethodCode: string | null;
@@ -310,6 +322,14 @@ export type AdminOrderListItem = Omit<
   items?: AdminOrderItem[];
 };
 
+export type AdminOrderClaim = {
+  id: string;
+  createdAt: string;
+  method: string | null;
+  note: string | null;
+  actor: { id: string; username: string | null; email: string } | null;
+};
+
 export type AdminOrderListResult = {
   orders: AdminOrderListItem[];
   total: number;
@@ -351,8 +371,22 @@ export type AdminOrderFilters = {
   channel: string;
   paymentMethodCode: string;
   provider: string;
+  buyerType: string;
   from: string;
   to: string;
+};
+
+export const ADMIN_BUYER_TYPE_LABELS: Record<string, string> = {
+  registered: "Registrado",
+  guest: "Invitado",
+  claimed_guest: "Invitado afiliado",
+};
+
+export const ADMIN_CLAIM_METHOD_LABELS: Record<string, string> = {
+  google_email: "Correo verificado con Google",
+  facebook_email: "Correo verificado con Facebook",
+  email_otp: "Código por correo",
+  phone_otp: "Código por WhatsApp",
 };
 
 export const ADMIN_CHANNEL_LABELS: Record<string, string> = {

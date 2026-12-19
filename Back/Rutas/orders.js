@@ -1,8 +1,8 @@
 const express = require("express");
-const { requireAuth } = require("../Middleware/auth.js");
+const { requireAuth, optionalAuth } = require("../Middleware/auth.js");
 const {
-  requireCompleteProfile,
-} = require("../Middlewares/requireCompleteProfile.js");
+  requireBuyerAccess,
+} = require("../Middlewares/requireBuyerAccess.js");
 const {
   create,
   list,
@@ -13,33 +13,71 @@ const {
   verifyPayment,
 } = require("../Controllers/orders.js");
 const {
+  channels: claimChannels,
+  start: claimStart,
+  verify: claimVerify,
+  claimable,
+  attach: claimAttach,
+} = require("../Controllers/orderClaims.js");
+const {
   orderLimiter,
+  guestOrderLimiter,
+  guestCodOrderLimiter,
   paymentLimiter,
+  claimStartLimiter,
+  claimVerifyLimiter,
+  claimAttachLimiter,
 } = require("../Middlewares/rateLimits.js");
 
 const router = express.Router();
 
 // Tracking publico: cualquiera con el enlace + telefono/correo del pedido
-// puede consultarlo, sin iniciar sesion. Va ANTES de requireAuth a proposito.
+// puede consultarlo, sin iniciar sesion. Va ANTES de optionalAuth a proposito.
 router.get("/:id/tracking", tracking);
 
-// Todo lo demas exige sesion iniciada. Los invitados ven el catalogo y el
-// carrito, pero no compran.
-router.use(requireAuth);
+// Canales OTP disponibles (sin datos sensibles): publico para que el checkout
+// y la pantalla de afiliacion sepan si mostrar telefono.
+router.get("/claims/channels", claimChannels);
 
-// Crear pedido exige perfil completo (nombre, apellido, telefono y
-// direccion principal): sin esos datos el courier no puede entregar.
-router.post("/", orderLimiter, requireCompleteProfile, create);
+// El checkout acepta invitados: la sesion se adjunta si existe y, si no, el
+// pedido se autoriza con la cookie de invitado emitida al crearlo.
+router.use(optionalAuth);
 
-// Alias explicito del listado del comprador (el prompt lo llama /mine).
-router.get("/mine", list);
-router.get("/", list);
+// Crear pedido: con sesion se vincula al usuario; sin sesion queda como
+// invitado con snapshot del comprador. Los datos de entrega se validan siempre
+// en el servicio, tengan o no perfil completo.
+router.post(
+  "/",
+  orderLimiter,
+  guestOrderLimiter,
+  guestCodOrderLimiter,
+  create,
+);
 
-router.get("/:id", detail);
-router.post("/:id/cancel", cancel);
+// Listado y cancelacion siguen siendo exclusivos de una sesion iniciada.
+router.get("/mine", requireAuth, list);
+router.get("/", requireAuth, list);
 
-// Pago en linea (Wompi Web Checkout). Solo el dueño del pedido.
-router.post("/:id/payment", paymentLimiter, createPayment);
-router.post("/:id/payment/verify", paymentLimiter, verifyPayment);
+// Afiliacion posterior de pedidos invitados (solo sesion).
+router.get("/claimable", requireAuth, claimable);
+router.post("/claims/start", requireAuth, claimStartLimiter, claimStart);
+router.post("/claims/verify", requireAuth, claimVerifyLimiter, claimVerify);
+router.post("/claims/attach", requireAuth, claimAttachLimiter, claimAttach);
+
+// Detalle y pago: dueno autenticado o invitado con credencial del pedido.
+router.get("/:id", requireBuyerAccess, detail);
+router.post("/:id/cancel", requireAuth, cancel);
+router.post(
+  "/:id/payment",
+  requireBuyerAccess,
+  paymentLimiter,
+  createPayment,
+);
+router.post(
+  "/:id/payment/verify",
+  requireBuyerAccess,
+  paymentLimiter,
+  verifyPayment,
+);
 
 module.exports = router;

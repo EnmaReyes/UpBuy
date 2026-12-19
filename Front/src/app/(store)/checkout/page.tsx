@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { CheckoutClient } from "@/components/checkout/CheckoutClient";
 import {
   getProfile,
@@ -7,7 +6,7 @@ import {
   listAddresses,
 } from "@/services/account/queries";
 import { ApiError } from "@/services/api/client";
-import type { Profile } from "@/types/auth";
+import type { Address, Profile } from "@/types/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -17,26 +16,33 @@ export const metadata: Metadata = {
 };
 
 export default async function CheckoutPage() {
-  // El login es solo para quien NO tiene sesión. Un usuario autenticado nunca
-  // se manda a /login, aunque le falten datos: eso rompería su sesión actual.
+  // El checkout es abierto: la sesión es opcional. Si existe y sigue vigente
+  // se precargan perfil y direcciones; si no, se compra como invitado.
   const session = await getSession();
-  if (!session) redirect("/login?next=/checkout");
 
-  let profile: Profile;
-  try {
-    profile = await getProfile();
-  } catch (error) {
-    // Sesión caducada justo entre las dos llamadas: sí corresponde re-login.
-    if (error instanceof ApiError && error.isUnauthorized) {
-      redirect("/login?next=/checkout");
+  let profile: Profile | null = null;
+  let addresses: Address[] = [];
+
+  if (session) {
+    try {
+      profile = await getProfile();
+    } catch (error) {
+      // Sesión caducada justo entre la sonda y el perfil: se sigue como
+      // invitado, nunca se bloquea la compra ni se manda al login.
+      if (!(error instanceof ApiError && error.isUnauthorized)) {
+        throw error;
+      }
     }
-    throw error;
-  }
 
-  // Con sesión válida pero perfil incompleto se va al área de cuenta para
-  // completar los formularios de datos (dirección incluida), no al login.
-  if (!profile.profileComplete) {
-    redirect("/cuenta/perfil?next=/checkout");
+    if (profile) {
+      try {
+        addresses = await listAddresses();
+      } catch (error) {
+        if (!(error instanceof ApiError && error.isUnauthorized)) {
+          throw error;
+        }
+      }
+    }
   }
 
   return (
@@ -49,19 +55,20 @@ export default async function CheckoutPage() {
           <h1 className="mt-4 font-heading text-[clamp(2rem,4.5vw,3.5rem)] leading-tight font-bold tracking-tight">
             Finalizar compra
           </h1>
+          {!profile ? (
+            <p className="mt-3 max-w-xl text-sm text-cream/70">
+              Compra como invitado en menos de un minuto. Si ya tienes cuenta,
+              puedes iniciar sesión para usar tus datos guardados.
+            </p>
+          ) : null}
         </div>
       </section>
 
       <section className="section-y">
         <div className="container-page">
-          <CheckoutContent profile={profile} />
+          <CheckoutClient profile={profile} addresses={addresses} />
         </div>
       </section>
     </div>
   );
-}
-
-async function CheckoutContent({ profile }: { profile: Profile }) {
-  const addresses = await listAddresses();
-  return <CheckoutClient profile={profile} addresses={addresses} />;
 }

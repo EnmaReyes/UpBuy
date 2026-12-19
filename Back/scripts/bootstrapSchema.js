@@ -50,6 +50,9 @@ const {
 const {
   ensureVenndeloOrderSchema,
 } = require("../DataBase/ensureVenndeloOrderSchema.js");
+const {
+  ensureGuestClaimSchema,
+} = require("../DataBase/ensureGuestClaimSchema.js");
 
 const run = async () => {
   await sequelize.authenticate();
@@ -63,6 +66,7 @@ const run = async () => {
   const dropshipping = await ensureDropshippingSchema();
   const mastershop = await ensureMastershopSchema();
   const venndelo = await ensureVenndeloOrderSchema();
+  const guestClaim = await ensureGuestClaimSchema();
 
   const aplicado =
     base.migrated ||
@@ -73,7 +77,8 @@ const run = async () => {
     wholesale.migrated ||
     dropshipping.migrated ||
     mastershop.migrated ||
-    venndelo.migrated;
+    venndelo.migrated ||
+    guestClaim.migrated;
 
   console.log(
     aplicado

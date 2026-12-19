@@ -55,6 +55,7 @@ export default async function ProviderOrdersPage({
     channel: "",
     paymentMethodCode: "",
     provider,
+    buyerType: "",
     from,
     to,
   };

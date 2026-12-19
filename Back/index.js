@@ -56,6 +56,9 @@ const {
 const {
   ensureVenndeloOrderSchema,
 } = require("./DataBase/ensureVenndeloOrderSchema.js");
+const {
+  ensureGuestClaimSchema,
+} = require("./DataBase/ensureGuestClaimSchema.js");
 
 // Carga todos los modelos y asociaciones antes de cualquier consulta.
 require("./DataBase/models/index.js");
@@ -167,6 +170,10 @@ const initializeDatabase = async () => {
 
   // Venndelo: columnas vd_* del pedido, cola outbox y bitacora de intentos.
   await ensureVenndeloOrderSchema();
+
+  // Afiliacion de pedidos invitados: columnas de reclamo, verificacion social
+  // y tabla de OTP.
+  await ensureGuestClaimSchema();
 
   log.info("Base de datos inicializada");
 };

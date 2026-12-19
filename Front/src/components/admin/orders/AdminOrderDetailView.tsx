@@ -17,7 +17,9 @@ import {
   PAYMENT_STATE_LABELS,
 } from "@/types/order";
 import {
+  ADMIN_BUYER_TYPE_LABELS,
   ADMIN_CHANNEL_LABELS,
+  ADMIN_CLAIM_METHOD_LABELS,
   ADMIN_MANUAL_PAYMENT_LABELS,
   ADMIN_PAYMENT_METHOD_CODE_LABELS,
   ADMIN_PROVIDER_LABELS,
@@ -147,15 +149,34 @@ export function AdminOrderDetailView({
                 <dd className="mt-0.5 text-sm font-medium text-carbon">
                   {recipient}
                 </dd>
+                <dd className="mt-0.5 inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-coffee-deep">
+                  {ADMIN_BUYER_TYPE_LABELS[order.buyerType ?? ""] ??
+                    (order.userId
+                      ? order.claimedAt
+                        ? "Invitado afiliado"
+                        : "Registrado"
+                      : "Invitado")}
+                </dd>
                 {order.user ? (
-                  <dd className="text-xs text-muted-foreground">
+                  <dd className="mt-0.5 text-xs text-muted-foreground">
                     Cuenta: {order.user.email}
                   </dd>
                 ) : (
-                  <dd className="text-xs text-muted-foreground">
+                  <dd className="mt-0.5 text-xs text-muted-foreground">
                     Venta sin cuenta de usuario
                   </dd>
                 )}
+                {order.claimedAt ? (
+                  <dd className="text-xs text-muted-foreground">
+                    Afiliado: {formatDateTime(order.claimedAt)}
+                    {order.claimMethod
+                      ? ` · ${
+                          ADMIN_CLAIM_METHOD_LABELS[order.claimMethod] ??
+                          order.claimMethod
+                        }`
+                      : ""}
+                  </dd>
+                ) : null}
               </div>
               <div>
                 <dt className="text-[11px] font-semibold tracking-[0.12em] text-coffee-deep uppercase">
@@ -343,6 +364,36 @@ export function AdminOrderDetailView({
             canRefund={canRefund}
             onUpdated={setOrder}
           />
+
+          {order.claims && order.claims.length > 0 ? (
+            <section className="rounded-xl border border-border bg-card p-4">
+              <h2 className="font-heading text-sm font-semibold text-carbon">
+                Auditoría de afiliación
+              </h2>
+              <ol className="mt-2 grid gap-2">
+                {order.claims.map((claim) => (
+                  <li
+                    key={claim.id}
+                    className="rounded-lg border border-border bg-muted/20 p-2 text-xs"
+                  >
+                    <p className="font-semibold text-carbon">
+                      {claim.method
+                        ? (ADMIN_CLAIM_METHOD_LABELS[claim.method] ??
+                          claim.method)
+                        : "Afiliación"}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {formatDateTime(claim.createdAt)} ·{" "}
+                      {claim.actor?.email || claim.actor?.username || "Sistema"}
+                    </p>
+                    {claim.note ? (
+                      <p className="mt-0.5 text-coffee-deep">{claim.note}</p>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
 
           <section className="rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground">
             <h2 className="flex items-center gap-1.5 font-heading text-sm font-semibold text-carbon">

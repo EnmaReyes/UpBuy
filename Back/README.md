@@ -53,6 +53,7 @@ contener secretos**.
 | `npm run reconcile:mastershop` | Concilia pagos Wompi vs pedidos en MasterShop (`--remote`, `--json`) |
 | `npm run db:create` | Crea la base local |
 | `npm run db:migrate:indexes` | Aplica los índices del panel (ADM-10); idempotente |
+| `npm run db:migrate:guest-claims` | Aplica el esquema de afiliación de pedidos invitados (OTP, `claimedAt`, `claimMethod`, `phoneNormalized`); idempotente |
 
 Las migraciones son **idempotentes** (`DataBase/ensureCatalogSchema.js` y
 `DataBase/ensureDropshippingSchema.js`) y corren solas al arrancar. No usan
@@ -161,26 +162,53 @@ Reglas clave (detalle en [`docs/ESTADOS.md`](docs/ESTADOS.md)):
 | POST | `/api/webhooks/:provider` | Alias |
 | POST | `/api/payments/webhook` | Compatibilidad con Wompi |
 
-### Comprador (sesión)
+### Comprador (sesión) y checkout invitado
 
-| Método | Ruta |
-|---|---|
-| GET/PUT | `/api/users/me` |
-| GET/POST | `/api/users/me/addresses` |
-| PUT/DELETE | `/api/users/me/addresses/:id` |
-| PUT | `/api/users/me/addresses/:id/default` |
-| GET/POST | `/api/orders` · `/api/orders/mine` |
-| GET | `/api/orders/:id` |
-| POST | `/api/orders/:id/cancel` |
-| POST | `/api/orders/:id/payment` |
-| POST | `/api/orders/:id/payment/verify` |
-| POST | `/api/payments/intent` |
+| Método | Ruta | Autorización |
+|---|---|---|
+| GET/PUT | `/api/users/me` | Sesión |
+| GET/POST | `/api/users/me/addresses` | Sesión |
+| PUT/DELETE | `/api/users/me/addresses/:id` | Sesión |
+| PUT | `/api/users/me/addresses/:id/default` | Sesión |
+| POST | `/api/orders` | Sesión opcional |
+| GET | `/api/orders` · `/api/orders/mine` | Sesión |
+| GET | `/api/orders/:id` | Dueño o invitado con cookie del pedido |
+| POST | `/api/orders/:id/cancel` | Sesión (dueño) |
+| POST | `/api/orders/:id/payment` | Dueño o invitado con cookie del pedido |
+| POST | `/api/orders/:id/payment/verify` | Dueño o invitado con cookie del pedido |
+| POST | `/api/payments/intent` | Dueño o invitado con cookie del pedido |
+| GET | `/api/orders/claims/channels` | Público (`{ email, phone }` disponibles) |
+| GET | `/api/orders/claimable` | Sesión (pedidos que coinciden con correo verificado por Google/Facebook) |
+| POST | `/api/orders/claims/start` | Sesión (`{ orderId?, contact?, channel }`, respuesta genérica) |
+| POST | `/api/orders/claims/verify` | Sesión (`{ challengeId, code }`, devuelve pedidos coincidentes) |
+| POST | `/api/orders/claims/attach` | Sesión (`{ orderIds[], challengeId? }`, afiliación explícita e idempotente) |
 
-`POST /api/orders` exige perfil completo. Si falta algo:
+`POST /api/orders` acepta invitados: sin sesión crea el pedido con
+`userId = null` y snapshot del comprador (`recipientName`, `email`, `phone`,
+`address`, `city`, `department`, `reference`), y emite la cookie HttpOnly
+`upbuy_guest` (`__Host-upbuy_guest` en producción), firmada y limitada a los
+pedidos creados en ese navegador. Esa cookie no es una sesión: no lista pedidos,
+no cancela ni accede a `/api/users/*`.
 
-```json
-{ "code": "PROFILE_INCOMPLETE", "missing": ["phone", "address"] }
-```
+Con sesión, el perfil completa los datos faltantes antes de validar; ya no se
+exige perfil completo para comprar. El detalle y el pago aceptan al dueño o al
+invitado con la cookie de su pedido; sin credencial responden `401` y con una
+credencial que no corresponde al pedido responden `404`. Las mutaciones con
+cookie de invitado exigen `X-Upbuy-CSRF: 1`, igual que la sesión.
+
+**Afiliación posterior (Fases 3-5).** Los pedidos invitados se afilian tras
+crear cuenta y verificar correo o teléfono (OTP de 6 dígitos hasheado en
+`order_claim_otps`, 10 minutos, máx. 5 intentos) o con correo verificado por
+Google/Facebook y confirmación explícita. Se escriben `orders.userId`,
+`claimedAt`, `claimMethod` y auditoría en `audit_logs`; el snapshot no cambia.
+El admin recibe `buyerType`, filtro `buyerType`, búsqueda por UUID/teléfono y
+`claims[]`; `stats` incluye `guestMetrics`. Los pedidos Wompi impagos expiran a
+los `STOCK_RESERVATION_MINUTES` (30) y liberan stock; hay límites específicos
+para invitados, contra entrega, OTP y afiliación. Variables OTP en
+`.env.example` (`GOOGLE_MAIL_*`, `WHATSAPP_TEMPLATE_AUTH`).
+
+Contrato completo del flujo y de la afiliación posterior:
+[`docs/CHECKOUT_INVITADO.md`](../docs/CHECKOUT_INVITADO.md).
 
 **Envío (política nacional plana).** El costo lo calcula siempre el backend en
 `Services/shippingService.js` a partir del subtotal elegible; el cliente no

@@ -60,6 +60,28 @@ const requireAuth = (req, res, next) => {
   }
 };
 
+// Sesion opcional para endpoints que tambien aceptan invitados (checkout).
+// Si no hay token, o el token es invalido/expiro, la peticion sigue como
+// invitado: una cookie vieja nunca bloquea una compra nueva. Nunca copia el
+// claim `admin`.
+const optionalAuth = (req, res, next) => {
+  const token = getToken(req);
+  if (!token) return next();
+
+  try {
+    const payload = jwt.verify(token, JWT_SECRET, verifyOptions);
+    req.user = { id: payload.id };
+    if (payload.sid) req.user.sessionId = payload.sid;
+    if (payload.ver !== undefined) {
+      req.user.tokenVersion = Number(payload.ver) || 0;
+    }
+  } catch {
+    // Sin sesion valida: continua como invitado.
+  }
+
+  return next();
+};
+
 // Verifica el rol administrativo y la sesion revocable contra la base.
 //
 // Reglas (ADM-S1):
@@ -213,6 +235,7 @@ const requireAdmin = requireAdminSession;
 
 module.exports = {
   requireAuth,
+  optionalAuth,
   requireAdmin,
   requireAdminSession,
   requirePermission,

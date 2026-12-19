@@ -1,9 +1,9 @@
 const express = require("express");
 const { webhook, intent } = require("../Controllers/payments.js");
-const { requireAuth } = require("../Middleware/auth.js");
+const { optionalAuth } = require("../Middleware/auth.js");
 const {
-  requireCompleteProfile,
-} = require("../Middlewares/requireCompleteProfile.js");
+  requireBuyerAccess,
+} = require("../Middlewares/requireBuyerAccess.js");
 const {
   webhookLimiter,
   paymentLimiter,
@@ -16,12 +16,14 @@ const router = express.Router();
 // Se conserva por compatibilidad; la ruta canonica es /api/webhooks/wompi.
 router.post("/webhook", webhookLimiter, webhook);
 
-// Crear un intento de pago del pedido (requiere sesion y perfil completo).
+// Crear un intento de pago del pedido: dueno autenticado o invitado con la
+// cookie del pedido. El servicio valida que la credencial corresponda al
+// orderId recibido en el body.
 router.post(
   "/intent",
-  requireAuth,
+  optionalAuth,
+  requireBuyerAccess,
   paymentLimiter,
-  requireCompleteProfile,
   intent,
 );
 

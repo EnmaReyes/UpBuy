@@ -44,7 +44,7 @@ const intent = async (req, res) => {
 
     const result = await createCheckoutForOrder({
       orderId,
-      userId: req.user.id,
+      access: req.orderAccess,
     });
 
     return res.status(201).json({ provider: name, ...result });

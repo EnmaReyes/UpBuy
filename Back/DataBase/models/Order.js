@@ -469,6 +469,28 @@ const Order = sequelize.define(
       type: DataTypes.DATE,
       allowNull: true,
     },
+
+    // ---------------------------------------------------------------------
+    // Afiliacion posterior de pedidos invitados (Fase 3).
+    //
+    // Un pedido de invitado nace con userId NULL. Cuando el comprador crea
+    // cuenta y verifica un contacto, se le asigna userId y se marcan estas
+    // columnas. El snapshot de comprador/envio no se toca.
+    // ---------------------------------------------------------------------
+    claimedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
+    // google_email | facebook_email | email_otp | phone_otp
+    claimMethod: {
+      type: DataTypes.STRING(30),
+      allowNull: true,
+    },
+    // Telefono normalizado (solo digitos) para coincidencias por telefono.
+    phoneNormalized: {
+      type: DataTypes.STRING(30),
+      allowNull: true,
+    },
   },
   {
     tableName: "orders",
@@ -483,6 +505,8 @@ const Order = sequelize.define(
       },
       { fields: ["channel"], name: "orders_channel_idx" },
       { fields: ["createdAt"], name: "orders_created_at_idx" },
+      { fields: ["claimedAt"], name: "orders_claimed_at_idx" },
+      { fields: ["phoneNormalized"], name: "orders_phone_normalized_idx" },
       // Idempotencia de la importacion CSV: el par (channel, externalRef) es
       // unico. En Postgres los NULL no chocan entre si, asi que los pedidos
       // web (externalRef NULL) pueden ser todos.

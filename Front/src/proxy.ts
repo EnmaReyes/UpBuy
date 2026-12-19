@@ -10,7 +10,8 @@ import { NextResponse, type NextRequest } from "next/server";
 // Next.js 16 renombró el archivo `middleware.ts` a `proxy.ts` y la función
 // exportada de `middleware` a `proxy` (el anterior está deprecado).
 
-const PROTECTED_PREFIXES = ["/cuenta", "/checkout", "/admin"];
+// `/checkout` NO se protege: la compra como invitado es un flujo abierto.
+const PROTECTED_PREFIXES = ["/cuenta", "/admin"];
 
 // ADM-S4: en produccion la cookie se llama `__Host-upbuy_session`. Se mantiene
 // `access_token` como respaldo durante la transicion de despliegue.
@@ -43,5 +44,5 @@ export const config = {
   // `/admin` va en el matcher ademas de estar en PROTECTED_PREFIXES: sin esto
   // el proxy nunca se ejecuta en las rutas del panel y la redireccion temprana
   // del punto 5.3 de ADMIN_DASHBOARD_PROMPT quedaria solo en el layout.
-  matcher: ["/cuenta/:path*", "/checkout", "/admin", "/admin/:path*"],
+  matcher: ["/cuenta/:path*", "/admin", "/admin/:path*"],
 };

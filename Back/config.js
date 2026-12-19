@@ -268,6 +268,9 @@ const WHATSAPP_TEMPLATE_MARKETING = cleanEnv(
   process.env.WHATSAPP_TEMPLATE_MARKETING,
 );
 const WHATSAPP_TEMPLATE_ORDER = cleanEnv(process.env.WHATSAPP_TEMPLATE_ORDER);
+// Plantilla de autenticacion (OTP) aprobada por Meta. Tiene un parametro de
+// cuerpo {{1}} con el codigo.
+const WHATSAPP_TEMPLATE_AUTH = cleanEnv(process.env.WHATSAPP_TEMPLATE_AUTH);
 const WHATSAPP_TEMPLATE_LANG =
   cleanEnv(process.env.WHATSAPP_TEMPLATE_LANG) || "es";
 
@@ -276,6 +279,15 @@ const isWhatsappConfigured = () =>
     WHATSAPP_PHONE_NUMBER_ID &&
       WHATSAPP_ACCESS_TOKEN &&
       WHATSAPP_TEMPLATE_MARKETING,
+  );
+
+// El canal telefono para OTP solo depende de credenciales + plantilla de
+// autenticacion (no exige la plantilla de marketing).
+const isWhatsappOtpConfigured = () =>
+  Boolean(
+    WHATSAPP_PHONE_NUMBER_ID &&
+      WHATSAPP_ACCESS_TOKEN &&
+      WHATSAPP_TEMPLATE_AUTH,
   );
 
 // ---------------------------------------------------------------------------
@@ -462,8 +474,10 @@ module.exports = {
   WHATSAPP_API_VERSION,
   WHATSAPP_TEMPLATE_MARKETING,
   WHATSAPP_TEMPLATE_ORDER,
+  WHATSAPP_TEMPLATE_AUTH,
   WHATSAPP_TEMPLATE_LANG,
   isWhatsappConfigured,
+  isWhatsappOtpConfigured,
 
   // Ecommerce
   // Precios por defecto de las variantes DTF (pesos COP)

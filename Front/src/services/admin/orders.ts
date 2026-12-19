@@ -17,6 +17,7 @@ export type AdminOrderListQuery = {
   paymentMethodCode?: string;
   provider?: string;
   outOfSync?: boolean;
+  buyerType?: string;
   from?: string;
   to?: string;
   limit?: number;

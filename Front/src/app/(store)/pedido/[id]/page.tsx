@@ -3,11 +3,11 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { CheckCircle2, ChevronRight, Truck } from "lucide-react";
 import { getOrder } from "@/services/orders/queries";
-import { getSession } from "@/services/account/queries";
 import { ApiError } from "@/services/api/client";
 import { formatPrice } from "@/lib/format";
 import { OrderPayment } from "@/components/orders/OrderPayment";
 import { OrderCancel } from "@/components/orders/OrderCancel";
+import { ClaimOrderPanel } from "@/components/orders/ClaimOrderPanel";
 import { TrackingTimeline } from "@/components/orders/TrackingTimeline";
 import { MetaPurchase } from "@/components/analytics/MetaPurchase";
 import { SafeImage } from "@/components/shared/SafeImage";
@@ -33,22 +33,22 @@ type OrderPageProps = {
 export default async function OrderPage({ params }: OrderPageProps) {
   const { id } = await params;
 
-  const session = await getSession();
-  if (!session) redirect(`/login?next=/pedido/${id}`);
-
+  // La confirmación es para el dueño con sesión o para el invitado con la
+  // cookie de su pedido (el proxy la vuelve first-party y el servidor la
+  // reenvía). Sin credencial válida se ofrece el seguimiento público, no el
+  // login obligatorio.
   let order: Order;
   try {
     order = await getOrder(id);
   } catch (error) {
     if (error instanceof ApiError && error.isNotFound) notFound();
-    // Sesion caducada entre la sonda y la peticion: al login, no a la
-    // pantalla de error cruda de Next (que ademas esta en ingles).
     if (error instanceof ApiError && error.isUnauthorized) {
-      redirect(`/login?next=/pedido/${id}`);
+      redirect(`/seguimiento/${id}`);
     }
     throw error;
   }
 
+  const isGuest = !order.userId;
   const fulfillmentLabel =
     FULFILLMENT_LABELS[order.fulfillmentStatus] ?? order.fulfillmentStatus;
   const paymentLabel =
@@ -278,6 +278,26 @@ export default async function OrderPage({ params }: OrderPageProps) {
                 />
               </div>
 
+              {isGuest ? (
+                <>
+                  <div className="mt-5 rounded-lg border border-border bg-muted/30 p-4">
+                    <p className="text-xs font-semibold tracking-[0.2em] text-muted-foreground uppercase">
+                      Referencia de tu compra
+                    </p>
+                    <p className="mt-2 font-mono text-[11px] leading-relaxed break-all text-carbon">
+                      {order.id}
+                    </p>
+                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                      Guarda este código para consultar tu pedido.
+                    </p>
+                  </div>
+                  <ClaimOrderPanel
+                    orderId={order.id}
+                    orderNumber={order.orderNumber}
+                  />
+                </>
+              ) : null}
+
               <div className="mt-5 grid gap-2">
                 {order.canCancel ? <OrderCancel orderId={order.id} /> : null}
                 <Link
@@ -294,12 +314,14 @@ export default async function OrderPage({ params }: OrderPageProps) {
                   Seguir comprando
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
-                <Link
-                  href="/cuenta/pedidos"
-                  className="inline-flex h-11 items-center justify-center rounded-lg border border-border px-5 text-sm font-semibold text-carbon transition-colors hover:border-carbon"
-                >
-                  Ver mis pedidos
-                </Link>
+                {!isGuest ? (
+                  <Link
+                    href="/cuenta/pedidos"
+                    className="inline-flex h-11 items-center justify-center rounded-lg border border-border px-5 text-sm font-semibold text-carbon transition-colors hover:border-carbon"
+                  >
+                    Ver mis pedidos
+                  </Link>
+                ) : null}
               </div>
             </div>
           </aside>

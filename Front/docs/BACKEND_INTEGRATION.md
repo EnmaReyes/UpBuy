@@ -102,19 +102,43 @@ botón correspondiente no se renderiza y el login tradicional sigue intacto.
 | DELETE | `/users/me/addresses/:id` | Eliminar dirección | — |
 | PUT | `/users/me/addresses/:id/default` | Marcar por defecto | — |
 | GET/POST | `/orders`, `/orders/mine` | Listar/crear pedidos | `limit, offset, status/fulfillmentStatus, paymentState` |
-| GET | `/orders/:id` | Detalle de pedido (dueño o admin) | — |
-| POST | `/orders/:id/cancel` | Cancelar si `canCancel` (antes de preparación) | — |
-| POST | `/orders/:id/payment` | Iniciar pago Wompi | — |
-| POST | `/orders/:id/payment/verify` | Verificar pago | `{ transactionId }` |
-| POST | `/payments/intent` | Crear intento de pago | body |
+| GET | `/orders/:id` | Detalle de pedido (dueño o invitado con cookie del pedido) | — |
+| POST | `/orders/:id/cancel` | Cancelar si `canCancel` (solo sesión) | — |
+| POST | `/orders/:id/payment` | Iniciar pago Wompi (dueño o invitado del pedido) | — |
+| POST | `/orders/:id/payment/verify` | Verificar pago (dueño o invitado del pedido) | `{ transactionId }` |
+| POST | `/payments/intent` | Crear intento de pago (dueño o invitado del pedido) | body |
+| GET | `/orders/claims/channels` | Canales OTP disponibles (público) | — |
+| GET | `/orders/claimable` | Pedidos invitados por afiliar con correo verificado Google/Facebook | — |
+| POST | `/orders/claims/start` | Enviar OTP al contacto del pedido/contacto (sesión) | `{ orderId?, contact?, channel }` |
+| POST | `/orders/claims/verify` | Verificar OTP y listar coincidentes (sesión) | `{ challengeId, code }` |
+| POST | `/orders/claims/attach` | Afiliar explícitamente pedidos (sesión) | `{ orderIds[], challengeId? }` |
 | GET | `/notifications/...` | Notificaciones del usuario | ver rutas |
 | GET/PUT | `/user/edit` | Perfil legacy | — |
 
-Creación de pedido: `POST /orders` exige perfil completo; si falta, responde `400` con `{ code: "PROFILE_INCOMPLETE", missing: [...] }`. Body: `{ items, shipping, notes }`. Items referencian producto y variante; el backend valida precios/disponibilidad.
+Creación de pedido: `POST /orders` acepta sesión opcional. Sin sesión crea un pedido de invitado con `userId = null` y snapshot de envío; el backend responde con el pedido y emite la cookie HttpOnly `upbuy_guest` (`__Host-upbuy_guest` en producción) limitada a los pedidos creados en ese navegador. Esa cookie solo sirve para leer y pagar esos pedidos, no para listar, cancelar ni acceder a la cuenta. Con sesión, el perfil completa los datos faltantes; ya no se exige perfil completo para comprar. Body: `{ items, shipping, notes, paymentMethodCode }`; `shipping` debe traer `recipientName`, `email`, `phone`, `address`, `city` y `department` (la referencia es opcional). Las mutaciones con cookie de invitado requieren `X-Upbuy-CSRF: 1`. Contrato completo en `docs/CHECKOUT_INVITADO.md`.
+
+### Afiliación de pedidos invitados
+
+`/orders/claims/channels` devuelve `{ email, phone }`. `claims/start` responde
+siempre genérico (`{ ok, challengeId, channel, maskedTarget, expiresIn, message }`)
+y envía un OTP de 6 dígitos (10 min, máx. 5 intentos) por correo o WhatsApp.
+`claims/verify` devuelve `{ ok, channel, method, verifiedContact, orders[] }`
+con todos los pedidos invitados no afiliados que coinciden. `claims/attach`
+afilia explícitamente los seleccionados y es idempotente para el mismo usuario
+(`409 ORDER_ALREADY_CLAIMED` si pertenece a otro). Sin `challengeId`, el correo
+verificado por Google/Facebook permite afiliar desde `/orders/claimable`.
+El front usa `ClaimOrderPanel` en `/pedido/[id]`, invita a registro/login con
+`?next=/pedido/:id` y muestra los pedidos afiliados en `/cuenta/pedidos`.
 
 ### Administración (`requireAuth` + `requireAdmin`)
 
 Incluye: `/admin/orders` (+ stats, ventas, accounting, providers, export.csv, manual, manual/preview, import, status, tracking, sync, push, payments) y `/admin/users`.
+
+`GET /admin/orders` agrega `buyerType` (`registered` | `guest` |
+`claimed_guest`), acepta filtro `buyerType` y búsqueda `q` por número, UUID,
+correo, teléfono o destinatario. `GET /admin/orders/:id` incluye `claimedAt`,
+`claimMethod` y `claims[]` (auditoría de afiliación). `GET /admin/orders/stats`
+incluye `guestMetrics` (compras de invitados, afiliados, tasa de afiliación).
 
 ### Seguridad personal (`/admin/perfil/seguridad`)
 
@@ -533,13 +557,14 @@ principal, el backend promueve la más antigua. `isDefault`, `label`,
 
 ### Pedidos
 
-Crear: `POST /api/orders` (sesión + perfil completo).
+Crear: `POST /api/orders` (sesión opcional; sin sesión es compra de invitado).
 
 ```ts
 {
   items: { productId: string; quantity: number; size?: string | null; color?: string | null }[];
-  shipping?: { recipientName?, email?, phone?, address?, city?, department?, postalCode?, reference? };
+  shipping: { recipientName: string; email: string; phone: string; address: string; city: string; department: string; postalCode?: string | null; reference?: string | null };
   notes?: string;
+  paymentMethodCode?: "wompi" | "cod_vendelo" | "cod_dropi";
 }
 ```
 
@@ -556,8 +581,10 @@ Reglas del backend:
 - El carrito separa líneas por `productId + size + color`: dos colores del
   mismo producto nunca se fusionan.
 - Precio, descuento, stock y total se resuelven siempre en el servidor.
-- `shipping` es opcional: si falta, se completa con el perfil y la dirección
-  principal. El pedido congela `addressSnapshot`.
+- `shipping` es obligatorio para invitados. Con sesión, los campos que falten se
+  completan con el perfil y la dirección principal antes de validar; si el
+  perfil está incompleto, el formulario debe enviar los datos restantes. El
+  pedido congela `addressSnapshot` (incluida la referencia).
 - **Envío (nacional plano).** `shippingCost` lo calcula el backend
   (`Services/shippingService.js`); el cliente NO puede enviarlo ni alterarlo:
   - subtotal < 120.000 COP → `shippingCost = 30.000`.
@@ -567,11 +594,14 @@ Reglas del backend:
   - `total = subtotal - descuento + shippingCost`. El envío se cobra en Wompi
     sobre `order.total`.
 - `estimatedDeliveryDays` = 5 hábiles (nacional).
-- Errores: 403 `{ code: "PROFILE_INCOMPLETE", missing[] }`, 400 (talla o
-  cantidad), 409 (producto agotado) y el resto como texto.
+- Errores: 400 (datos de envío, talla o cantidad), 409 (producto agotado) y el
+  resto como texto. `PROFILE_INCOMPLETE` ya no se usa en checkout.
 
-Confirmación: `GET /api/orders/:id` (dueño o admin) devuelve el pedido con
-`items`, `payments`, `history` y `canCancel`.
+Confirmación: `GET /api/orders/:id` acepta al dueño autenticado o al invitado
+con la cookie de su pedido y devuelve `items`, `payments` (sin `rawPayload`),
+`history` y `canCancel`. Para invitados `canCancel` es `false` en esta fase. La
+cookie de invitado se emite en `POST /api/orders` y solo autoriza los pedidos
+creados en ese navegador; no es una sesión de usuario.
 
 ### Cancelación y seguimiento
 

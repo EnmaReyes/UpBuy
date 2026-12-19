@@ -2,10 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, PackageSearch, Truck } from "lucide-react";
 import { getPublicTracking } from "@/services/orders/tracking";
+import { getOrder } from "@/services/orders/queries";
 import { ApiError } from "@/services/api/client";
 import { TrackingTimeline } from "@/components/orders/TrackingTimeline";
 import { safeHttpUrl } from "@/lib/safe-url";
-import { FULFILLMENT_LABELS } from "@/types/order";
+import {
+  FULFILLMENT_LABELS,
+  PAYMENT_STATE_LABELS,
+  type Order,
+} from "@/types/order";
 import type { PublicTracking } from "@/types/tracking";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +28,30 @@ type TrackingPageProps = {
 
 const inputClass =
   "mt-1 h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-carbon outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-carbon";
+
+// El dueño con sesión o el invitado con la cookie del pedido ya están
+// autorizados: no necesitan volver a escribir su teléfono o correo.
+const trackingFromOrder = (order: Order): PublicTracking => ({
+  id: order.id,
+  orderNumber: order.orderNumber,
+  fulfillmentStatus: order.fulfillmentStatus,
+  paymentState: order.paymentState,
+  fulfillmentLabel: FULFILLMENT_LABELS[order.fulfillmentStatus] ?? null,
+  paymentLabel: PAYMENT_STATE_LABELS[order.paymentState] ?? null,
+  message: null,
+  tracking: {
+    carrier: order.trackingCarrier,
+    number: order.trackingNumber,
+    url: order.trackingUrl,
+  },
+  estimatedDeliveryDays: order.estimatedDeliveryDays,
+  dates: {
+    createdAt: order.createdAt,
+    shippedAt: order.shippedAt,
+    deliveredAt: order.deliveredAt,
+    cancelledAt: order.cancelledAt,
+  },
+});
 
 export default async function TrackingPage({
   params,
@@ -51,6 +80,15 @@ export default async function TrackingPage({
         error =
           "No pudimos consultar el pedido en este momento. Inténtalo de nuevo en unos segundos.";
       }
+    }
+  } else {
+    // Intento silencioso con la credencial de comprador (sesión o cookie de
+    // invitado). Si no autoriza este pedido, queda el formulario público.
+    try {
+      const order = await getOrder(id);
+      tracking = trackingFromOrder(order);
+    } catch {
+      // Sin acceso directo: se pide teléfono o correo en el formulario.
     }
   }
 

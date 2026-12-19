@@ -7,6 +7,16 @@ const log = createLogger("http");
 // inesperado: esos nunca exponen mensaje, stack ni detalles de Sequelize.
 const describeError = (error) => {
   if (error instanceof HttpError) {
+    if (error.code) {
+      return {
+        status: error.status,
+        body: {
+          message: error.message,
+          code: error.code,
+          ...(error.details || {}),
+        },
+      };
+    }
     return { status: error.status, body: error.message };
   }
 

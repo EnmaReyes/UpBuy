@@ -34,6 +34,10 @@ const log = createLogger("cron");
 const runProviderSync = async ({ limit = 50, retryLimit = 20 } = {}) => {
   const startedAt = Date.now();
 
+  // Etapa 0: expirar pedidos Wompi impagos y liberar su reserva de stock.
+  const { releaseExpiredReservations } = require("./orders.js");
+  const expiredOrders = await releaseExpiredReservations();
+
   const incoming = await syncIncomingStatuses({ limit });
   const retries = await retryFailedOutbound({ limit: retryLimit });
 
@@ -56,6 +60,7 @@ const runProviderSync = async ({ limit = 50, retryLimit = 20 } = {}) => {
   const summary = {
     ok: true,
     durationMs: Date.now() - startedAt,
+    expiredOrders,
     incoming: {
       total: incoming.total,
       synced: incoming.synced,

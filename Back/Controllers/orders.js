@@ -1,7 +1,7 @@
 const {
   createOrder,
   cancelOrder,
-  getOrderForUser,
+  getOrderForAccess,
   listOrdersForUser,
   getPublicTracking,
 } = require("../Services/orders.js");
@@ -9,14 +9,17 @@ const {
   createCheckoutForOrder,
   verifyOrderPayment,
 } = require("../Services/wompi.js");
+const { setGuestOrderCookie } = require("../Services/guestOrderAccess.js");
 const { sendError } = require("../Utils/respond.js");
 
-// POST /api/orders — requiere sesion
+// POST /api/orders — sesion opcional. Sin sesion crea un pedido de invitado y
+// emite la cookie que autoriza a verlo y pagarlo.
 const create = async (req, res) => {
   try {
     const { items, shipping, notes, paymentMethodCode } = req.body || {};
+    const userId = req.user?.id || null;
     const order = await createOrder({
-      userId: req.user.id,
+      userId,
       items,
       shipping,
       notes,
@@ -24,6 +27,7 @@ const create = async (req, res) => {
       // el valor y fija los estados iniciales segun el metodo.
       paymentMethodCode,
     });
+    if (!userId) setGuestOrderCookie(req, res, order.id);
     return res.status(201).json(order);
   } catch (error) {
     return sendError(res, error, "No se pudo crear el pedido");
@@ -49,14 +53,15 @@ const list = async (req, res) => {
   }
 };
 
-// GET /api/orders/:id — SOLO el dueño. El administrador usa
-// /api/admin/orders/:id, que revalida el rol contra la base. Esta ruta no
-// acepta el claim `admin` del token a proposito (ver docs/SEGURIDAD_ADMIN.md).
+// GET /api/orders/:id — dueno autenticado o invitado con la cookie del pedido.
+// El administrador usa /api/admin/orders/:id, que revalida el rol contra la
+// base. Esta ruta no acepta el claim `admin` del token a proposito (ver
+// docs/SEGURIDAD_ADMIN.md).
 const detail = async (req, res) => {
   try {
-    const order = await getOrderForUser({
+    const order = await getOrderForAccess({
       orderId: req.params.id,
-      userId: req.user.id,
+      access: req.orderAccess,
     });
     return res.status(200).json(order);
   } catch (error) {
@@ -64,7 +69,7 @@ const detail = async (req, res) => {
   }
 };
 
-// POST /api/orders/:id/cancel — SOLO el dueño, mientras el pedido no esté en
+// POST /api/orders/:id/cancel — SOLO el dueno, mientras el pedido no esté en
 // preparación y el dinero no esté aprobado/cobrado. El admin cancela desde el
 // panel con /api/admin/orders/:id/status.
 const cancel = async (req, res) => {
@@ -84,7 +89,7 @@ const createPayment = async (req, res) => {
   try {
     const result = await createCheckoutForOrder({
       orderId: req.params.id,
-      userId: req.user.id,
+      access: req.orderAccess,
     });
     return res.status(201).json(result);
   } catch (error) {
@@ -101,7 +106,7 @@ const verifyPayment = async (req, res) => {
 
     const result = await verifyOrderPayment({
       orderId: req.params.id,
-      userId: req.user.id,
+      access: req.orderAccess,
       transactionId,
     });
     return res.status(200).json(result);

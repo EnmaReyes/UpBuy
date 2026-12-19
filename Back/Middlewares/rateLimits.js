@@ -135,6 +135,60 @@ const newsletterLimiter = crearLimite({
     "Has intentado suscribirte demasiadas veces. Espera una hora antes de volver a intentarlo.",
 });
 
+// Checkout invitado: sin sesion la clave es la IP. Limita la creacion de
+// pedidos de invitado y, por separado, el contra entrega (mas abusable).
+const guestOrderLimiter = (() => {
+  if (!RATE_LIMIT_ENABLED) return (req, res, next) => next();
+  return rateLimit({
+    windowMs: HOUR,
+    limit: 8,
+    message: "Has creado muchos pedidos como invitado. Espera un momento.",
+    handler: responderLimite,
+    keyGenerator: (req) => ipKeyGenerator(req.ip || ""),
+    skip: (req) => Boolean(req.user?.id),
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+  });
+})();
+
+const guestCodOrderLimiter = (() => {
+  if (!RATE_LIMIT_ENABLED) return (req, res, next) => next();
+  return rateLimit({
+    windowMs: HOUR,
+    limit: 3,
+    message:
+      "Has hecho demasiados pedidos contra entrega como invitado. Espera un momento.",
+    handler: responderLimite,
+    keyGenerator: (req) => ipKeyGenerator(req.ip || ""),
+    skip: (req) => {
+      if (req.user?.id) return true;
+      const code = String(req.body?.paymentMethodCode || "");
+      return !code.startsWith("cod_");
+    },
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+  });
+})();
+
+// Verificacion OTP / afiliacion de pedidos: siempre con sesion, clave usuario.
+const claimStartLimiter = crearLimite({
+  windowMs: 15 * MINUTE,
+  limit: 5,
+  message: "Demasiados envíos de código. Espera unos minutos.",
+});
+
+const claimVerifyLimiter = crearLimite({
+  windowMs: 15 * MINUTE,
+  limit: 10,
+  message: "Demasiados intentos de código. Espera unos minutos.",
+});
+
+const claimAttachLimiter = crearLimite({
+  windowMs: HOUR,
+  limit: 20,
+  message: "Demasiadas afiliaciones seguidas. Espera un momento.",
+});
+
 module.exports = {
   globalLimiter,
   authLimiter,
@@ -147,6 +201,11 @@ module.exports = {
   campaignLimiter,
   contactoLimiter,
   newsletterLimiter,
+  guestOrderLimiter,
+  guestCodOrderLimiter,
+  claimStartLimiter,
+  claimVerifyLimiter,
+  claimAttachLimiter,
   porUsuarioOIp,
   crearLimite,
 };

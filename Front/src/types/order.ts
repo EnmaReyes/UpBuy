@@ -43,6 +43,8 @@ export type Order = {
   id: string;
   orderNumber: string;
   userId: string | null;
+  claimedAt?: string | null;
+  claimMethod?: string | null;
   fulfillmentStatus: string;
   paymentState: string;
   paymentMethodCode: string | null;
@@ -110,15 +112,15 @@ export type PaymentMethodCode =
 
 export type CreateOrderInput = {
   items: CreateOrderItem[];
-  /** Opcional: si se omite, el backend lo completa con el perfil y la
-   *  dirección principal. Se envía solo cuando el comprador elige otra. */
-  shipping?: {
-    recipientName?: string;
-    email?: string;
-    phone?: string;
-    address?: string;
-    city?: string;
-    department?: string;
+  /** Snapshot obligatorio del checkout. El backend completa lo que falte con
+   *  el perfil si hay sesión, pero el invitado debe enviarlo completo. */
+  shipping: {
+    recipientName: string;
+    email: string;
+    phone: string;
+    address: string;
+    city: string;
+    department: string;
     postalCode?: string | null;
     reference?: string | null;
   };
@@ -148,4 +150,34 @@ export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   wompi: "Pago en línea (Wompi)",
   cod_vendelo: "Contra entrega",
   cod_dropi: "Contra entrega",
+};
+
+export const CLAIM_METHOD_LABELS: Record<string, string> = {
+  google_email: "Correo verificado con Google",
+  facebook_email: "Correo verificado con Facebook",
+  email_otp: "Código enviado por correo",
+  phone_otp: "Código enviado por WhatsApp",
+};
+
+/** Resumen de un pedido invitado por afiliar (claims/verify o claimable). */
+export type ClaimableOrder = {
+  id: string;
+  orderNumber: string;
+  createdAt: string;
+  total: number;
+  currency: string;
+  fulfillmentStatus: string;
+  paymentState: string;
+  recipientName: string | null;
+  city: string | null;
+  department: string | null;
+  items: {
+    id: string;
+    title: string;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+    imageUrl: string | null;
+    size: string | null;
+  }[];
 };

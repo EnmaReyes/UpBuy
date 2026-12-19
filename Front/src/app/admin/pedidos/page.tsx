@@ -5,6 +5,7 @@ import { listAdminOrders } from "@/services/admin/orders";
 import { ApiError } from "@/services/api/client";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import {
+  ADMIN_BUYER_TYPE_LABELS,
   ADMIN_CHANNEL_LABELS,
   ADMIN_PROVIDER_LABELS,
   ADMIN_PAYMENT_METHOD_CODE_LABELS,
@@ -57,6 +58,7 @@ export default async function AdminOrdersPage({
       ADMIN_PAYMENT_METHOD_CODE_LABELS,
     ),
     provider: pick(one(raw.provider), ADMIN_PROVIDER_LABELS),
+    buyerType: pick(one(raw.buyerType), ADMIN_BUYER_TYPE_LABELS),
     from: dateOnly(one(raw.from)),
     to: dateOnly(one(raw.to)),
   };
@@ -239,6 +241,11 @@ function OrderRow({ order }: { order: AdminOrderListItem }) {
         <p className="text-xs text-muted-foreground">
           {order.phone || order.email || "—"}
         </p>
+        {order.buyerType ? (
+          <p className="mt-1 text-[11px] font-semibold text-coffee-deep">
+            {ADMIN_BUYER_TYPE_LABELS[order.buyerType] ?? order.buyerType}
+          </p>
+        ) : null}
       </td>
       <td className="px-4 py-3 font-semibold text-carbon [font-variant-numeric:tabular-nums]">
         {formatPrice(order.total)}
@@ -306,6 +313,11 @@ function OrderCard({ order }: { order: AdminOrderListItem }) {
       <p className="truncate text-xs text-muted-foreground">
         {order.phone || order.email || "—"}
       </p>
+      {order.buyerType ? (
+        <p className="mt-1 text-[11px] font-semibold text-coffee-deep">
+          {ADMIN_BUYER_TYPE_LABELS[order.buyerType] ?? order.buyerType}
+        </p>
+      ) : null}
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <PaymentBadge value={order.paymentState} />

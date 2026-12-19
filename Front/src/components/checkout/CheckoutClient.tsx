@@ -1,6 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MapPin, ShoppingBag } from "lucide-react";
@@ -15,30 +20,71 @@ import {
   calculateShippingPreview,
 } from "@/lib/shipping";
 import type { Address, Profile } from "@/types/auth";
-import { Field, FormMessage } from "@/components/auth/fields";
+import { Field, FormMessage, inputClass } from "@/components/auth/fields";
 import SlideToConfirm from "@/components/kokonutui/slide-to-confirm";
 import { cn } from "@/lib/utils";
 
-// Checkout: arma el pedido y lo envía al backend, que valida precio, stock,
-// perfil y dirección. El front nunca calcula el total final.
+type ShippingFormState = {
+  recipientName: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  department: string;
+  reference: string;
+};
+
+const initialShippingForm = (
+  profile: Profile | null,
+  address: Address | null,
+): ShippingFormState => ({
+  recipientName: profile
+    ? [profile.name, profile.lastName].filter(Boolean).join(" ") ||
+      profile.username ||
+      ""
+    : "",
+  email: profile?.email ?? "",
+  phone: profile?.phone ?? "",
+  address: address?.address ?? profile?.address ?? "",
+  city: address?.city ?? "",
+  department: address?.department ?? "",
+  reference: address?.reference ?? "",
+});
+
+const onlyDigits = (value: string) => value.replace(/\D/g, "");
+
+// Checkout: arma el pedido y lo envía al backend, que valida precio, stock y
+// el snapshot de entrega. El front nunca calcula el total final.
+//
+// Con sesión se precargan perfil y direcciones; sin sesión se compra como
+// invitado con los datos del formulario. En ambos casos se envía el snapshot
+// completo y el backend decide si el pedido queda vinculado a un usuario o a
+// una credencial de invitado.
 export function CheckoutClient({
   profile,
   addresses,
 }: {
-  profile: Profile;
+  profile: Profile | null;
   addresses: Address[];
 }) {
   const router = useRouter();
   const { items, hydrated, subtotal, clear } = useCart();
   // Previsualización del envío; el backend recalcula y valida al crear el
-  // pedido y es quien cobra el total real (subtotal + envío). No se envía nada
-  // de envío ni de total al backend.
+  // pedido y es quien cobra el total real (subtotal + envío).
   const shipping = calculateShippingPreview(subtotal);
   const estimatedTotal = subtotal + shipping.shippingCost;
 
-  const defaultId =
-    addresses.find((address) => address.isDefault)?.id ?? addresses[0]?.id ?? null;
+  const defaultAddress =
+    addresses.find((address) => address.isDefault) ?? addresses[0] ?? null;
+  const defaultId = defaultAddress?.id ?? null;
+
   const [addressId, setAddressId] = useState<string | null>(defaultId);
+  const [useNewAddress, setUseNewAddress] = useState(
+    !defaultAddress || !defaultAddress.city || !defaultAddress.department,
+  );
+  const [form, setForm] = useState<ShippingFormState>(() =>
+    initialShippingForm(profile, defaultAddress),
+  );
   const [notes, setNotes] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"wompi" | "cod_vendelo">(
     "wompi",
@@ -51,6 +97,9 @@ export function CheckoutClient({
   const inFlightRef = useRef(false);
   // Meta Pixel: `InitiateCheckout` una sola vez al abrir el checkout.
   const checkoutTrackedRef = useRef(false);
+
+  const isGuest = !profile;
+  const usingNewAddress = useNewAddress || addresses.length === 0;
 
   useEffect(() => {
     if (!hydrated || checkoutTrackedRef.current || items.length === 0) return;
@@ -66,6 +115,78 @@ export function CheckoutClient({
     );
   }, [hydrated, items]);
 
+  const setField =
+    (field: keyof ShippingFormState) =>
+    (event: ChangeEvent<HTMLInputElement>) =>
+      setForm((previous) => ({
+        ...previous,
+        [field]: event.target.value,
+      }));
+
+  const copyAddressToForm = (address: Address) => {
+    setForm((previous) => ({
+      ...previous,
+      address: address.address,
+      city: address.city ?? "",
+      department: address.department ?? "",
+      reference: address.reference ?? "",
+    }));
+  };
+
+  const startNewAddress = () => {
+    if (!useNewAddress) {
+      const current = addresses.find((item) => item.id === addressId);
+      if (current) copyAddressToForm(current);
+    }
+    setUseNewAddress(true);
+  };
+
+  // Una dirección guardada sin ciudad o departamento no se puede usar tal cual
+  // (el courier los exige): se abre el formulario editable con esos datos.
+  const selectSavedAddress = (address: Address) => {
+    if (!address.city || !address.department) {
+      copyAddressToForm(address);
+      setUseNewAddress(true);
+      return;
+    }
+    setAddressId(address.id);
+    setUseNewAddress(false);
+  };
+
+  const validateOrder = (): string | null => {
+    if (!form.recipientName.trim()) {
+      return "Escribe el nombre de quien recibe el pedido.";
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      return "Escribe un correo electrónico válido.";
+    }
+    if (onlyDigits(form.phone).length < 7) {
+      return "Escribe un teléfono válido.";
+    }
+
+    const selectedAddress = usingNewAddress
+      ? null
+      : addresses.find((item) => item.id === addressId) ?? null;
+
+    if (!usingNewAddress && !selectedAddress) {
+      return "Selecciona una dirección de envío.";
+    }
+
+    const addressLine = selectedAddress
+      ? selectedAddress.address
+      : form.address;
+    const city = selectedAddress ? (selectedAddress.city ?? "") : form.city;
+    const department = selectedAddress
+      ? (selectedAddress.department ?? "")
+      : form.department;
+
+    if (!addressLine.trim()) return "Escribe la dirección de entrega.";
+    if (!department.trim()) return "Escribe el departamento.";
+    if (!city.trim()) return "Escribe la ciudad.";
+
+    return null;
+  };
+
   // Misma función que ejecutaba el botón "Confirmar pedido".
   // Devuelve una promesa rechazada ante cualquier fallo para que el control
   // de Kokonut UI vuelva al inicio y permita reintentar.
@@ -75,20 +196,40 @@ export function CheckoutClient({
     }
     setError(null);
     if (!acceptedLegal) {
-      setError("Debes aceptar los Términos y Condiciones y la Política de Privacidad.");
+      setError(
+        "Debes aceptar los Términos y Condiciones y la Política de Privacidad.",
+      );
       throw new Error("Aceptación legal pendiente");
-    }
-
-    const address = addresses.find((item) => item.id === addressId);
-    if (!address) {
-      setError("Selecciona una dirección de envío.");
-      throw new Error("Dirección de envío no seleccionada");
     }
 
     if (items.length === 0) {
       setError("Tu carrito está vacío.");
       throw new Error("Carrito vacío");
     }
+
+    const validationError = validateOrder();
+    if (validationError) {
+      setError(validationError);
+      throw new Error(validationError);
+    }
+
+    const selectedAddress = usingNewAddress
+      ? null
+      : addresses.find((item) => item.id === addressId) ?? null;
+
+    const shippingSnapshot = {
+      recipientName: form.recipientName.trim(),
+      email: form.email.trim().toLowerCase(),
+      phone: form.phone.trim(),
+      address: (selectedAddress ? selectedAddress.address : form.address).trim(),
+      city: (selectedAddress ? (selectedAddress.city ?? "") : form.city).trim(),
+      department: (
+        selectedAddress ? (selectedAddress.department ?? "") : form.department
+      ).trim(),
+      reference: selectedAddress
+        ? selectedAddress.reference
+        : form.reference.trim() || null,
+    };
 
     inFlightRef.current = true;
     setPending(true);
@@ -100,18 +241,7 @@ export function CheckoutClient({
           size: item.size,
           color: item.color,
         })),
-        shipping: {
-          recipientName:
-            [profile.name, profile.lastName].filter(Boolean).join(" ") ||
-            profile.username ||
-            "",
-          email: profile.email,
-          phone: profile.phone ?? "",
-          address: address.address,
-          city: address.city ?? "",
-          department: address.department ?? "",
-          reference: address.reference,
-        },
+        shipping: shippingSnapshot,
         notes: notes.trim() || undefined,
         paymentMethodCode: paymentMethod,
       });
@@ -122,17 +252,11 @@ export function CheckoutClient({
         `/pedido/${order.id}?metodo=${encodeURIComponent(paymentMethod)}`,
       );
     } catch (caught) {
-      if (caught instanceof ApiError && caught.code === "PROFILE_INCOMPLETE") {
-        setError(
-          "Completa tu perfil (nombre, apellido, teléfono y dirección) antes de comprar.",
-        );
-      } else {
-        setError(
-          caught instanceof ApiError
-            ? caught.message
-            : "No se pudo crear el pedido. Inténtalo de nuevo.",
-        );
-      }
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : "No se pudo crear el pedido. Inténtalo de nuevo.",
+      );
       throw caught;
     } finally {
       inFlightRef.current = false;
@@ -175,7 +299,103 @@ export function CheckoutClient({
       className="mt-8 grid gap-8 lg:grid-cols-12 lg:gap-12"
     >
       <div className="flex flex-col gap-6 lg:col-span-7">
-        <section aria-labelledby="checkout-address" className="rounded-xl border border-border bg-card p-6">
+        {isGuest ? (
+          <section
+            aria-label="Compra como invitado"
+            className="rounded-xl border border-coffee/25 bg-coffee/5 p-5"
+          >
+            <p className="font-heading text-base font-semibold text-carbon">
+              Estás comprando como invitado
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              No necesitas crear una cuenta. Solo completa tus datos de entrega
+              para finalizar la compra.
+            </p>
+            <p className="mt-3 text-sm text-muted-foreground">
+              ¿Ya tienes cuenta?{" "}
+              <Link
+                href="/login?next=/checkout"
+                className="font-semibold text-carbon underline underline-offset-4 transition-colors hover:text-terracotta-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
+              >
+                Inicia sesión
+              </Link>{" "}
+              para usar tus datos guardados.
+            </p>
+          </section>
+        ) : null}
+
+        <section
+          aria-labelledby="checkout-contact"
+          className="rounded-xl border border-border bg-card p-6"
+        >
+          <h2
+            id="checkout-contact"
+            className="font-heading text-lg font-semibold text-carbon"
+          >
+            Datos de contacto
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Los usaremos para confirmar el pedido y coordinar la entrega.
+          </p>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Field
+              id="checkout-recipient"
+              label="Nombre completo"
+              className="sm:col-span-2"
+            >
+              <input
+                id="checkout-recipient"
+                name="recipientName"
+                type="text"
+                required
+                autoComplete="name"
+                value={form.recipientName}
+                onChange={setField("recipientName")}
+                disabled={pending || completed}
+                className={inputClass}
+                placeholder="Nombre de quien recibe"
+              />
+            </Field>
+
+            <Field id="checkout-email" label="Correo electrónico">
+              <input
+                id="checkout-email"
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+                inputMode="email"
+                value={form.email}
+                onChange={setField("email")}
+                disabled={pending || completed}
+                className={inputClass}
+                placeholder="tu@correo.com"
+              />
+            </Field>
+
+            <Field id="checkout-phone" label="Teléfono">
+              <input
+                id="checkout-phone"
+                name="phone"
+                type="tel"
+                required
+                autoComplete="tel"
+                inputMode="tel"
+                value={form.phone}
+                onChange={setField("phone")}
+                disabled={pending || completed}
+                className={inputClass}
+                placeholder="300 000 0000"
+              />
+            </Field>
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="checkout-address"
+          className="rounded-xl border border-border bg-card p-6"
+        >
           <h2
             id="checkout-address"
             className="font-heading text-lg font-semibold text-carbon"
@@ -183,13 +403,51 @@ export function CheckoutClient({
             Dirección de envío
           </h2>
 
-          <div className="mt-4 grid gap-2">
-            {addresses.map((address) => (
+          {addresses.length > 0 ? (
+            <div className="mt-4 grid gap-2">
+              {addresses.map((address) => (
+                <label
+                  key={address.id}
+                  className={cn(
+                    "flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors",
+                    !usingNewAddress && addressId === address.id
+                      ? "border-carbon bg-muted/40"
+                      : "border-border hover:border-coffee/40",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="addressId"
+                    value={address.id}
+                    checked={!usingNewAddress && addressId === address.id}
+                    onChange={() => selectSavedAddress(address)}
+                    disabled={pending || completed}
+                    className="mt-1 h-4 w-4 accent-[#0B0B0B]"
+                  />
+                  <span className="flex gap-2">
+                    <MapPin
+                      className="mt-0.5 h-4 w-4 shrink-0 text-terracotta-deep"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      <span className="block text-sm font-medium text-carbon">
+                        {address.address}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {[address.city, address.department]
+                          .filter(Boolean)
+                          .join(", ") || "Sin ciudad"}
+                        {address.reference ? ` · ${address.reference}` : ""}
+                      </span>
+                    </span>
+                  </span>
+                </label>
+              ))}
+
               <label
-                key={address.id}
                 className={cn(
                   "flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors",
-                  addressId === address.id
+                  usingNewAddress
                     ? "border-carbon bg-muted/40"
                     : "border-border hover:border-coffee/40",
                 )}
@@ -197,41 +455,113 @@ export function CheckoutClient({
                 <input
                   type="radio"
                   name="addressId"
-                  value={address.id}
-                  checked={addressId === address.id}
-                  onChange={() => setAddressId(address.id)}
+                  value="nueva"
+                  checked={usingNewAddress}
+                  onChange={startNewAddress}
                   disabled={pending || completed}
                   className="mt-1 h-4 w-4 accent-[#0B0B0B]"
                 />
-                <span className="flex gap-2">
-                  <MapPin
-                    className="mt-0.5 h-4 w-4 shrink-0 text-terracotta-deep"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    <span className="block text-sm font-medium text-carbon">
-                      {address.address}
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {[address.city, address.department].filter(Boolean).join(", ") ||
-                        "Sin ciudad"}
-                      {address.reference ? ` · ${address.reference}` : ""}
-                    </span>
+                <span>
+                  <span className="block text-sm font-medium text-carbon">
+                    Usar otra dirección
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Ingresa una dirección diferente solo para este pedido.
                   </span>
                 </span>
               </label>
-            ))}
-          </div>
+            </div>
+          ) : null}
 
-          <Link
-            href="/cuenta/direcciones"
-            className="mt-4 inline-flex text-xs font-semibold text-carbon underline underline-offset-4 hover:text-terracotta-deep"
-          >
-            Gestionar direcciones
-          </Link>
+          {usingNewAddress ? (
+            <div
+              className={cn(
+                "grid gap-4 sm:grid-cols-2",
+                addresses.length > 0 && "mt-4 border-t border-border pt-4",
+              )}
+            >
+              <Field
+                id="checkout-address-line"
+                label="Dirección"
+                className="sm:col-span-2"
+              >
+                <input
+                  id="checkout-address-line"
+                  name="address"
+                  type="text"
+                  required
+                  autoComplete="address-line1"
+                  value={form.address}
+                  onChange={setField("address")}
+                  disabled={pending || completed}
+                  className={inputClass}
+                  placeholder="Calle, carrera, número y complemento"
+                />
+              </Field>
+
+              <Field id="checkout-department" label="Departamento">
+                <input
+                  id="checkout-department"
+                  name="department"
+                  type="text"
+                  required
+                  autoComplete="address-level1"
+                  value={form.department}
+                  onChange={setField("department")}
+                  disabled={pending || completed}
+                  className={inputClass}
+                  placeholder="Cundinamarca"
+                />
+              </Field>
+
+              <Field id="checkout-city" label="Ciudad">
+                <input
+                  id="checkout-city"
+                  name="city"
+                  type="text"
+                  required
+                  autoComplete="address-level2"
+                  value={form.city}
+                  onChange={setField("city")}
+                  disabled={pending || completed}
+                  className={inputClass}
+                  placeholder="Bogotá"
+                />
+              </Field>
+
+              <Field
+                id="checkout-reference"
+                label="Referencia (opcional)"
+                className="sm:col-span-2"
+              >
+                <input
+                  id="checkout-reference"
+                  name="reference"
+                  type="text"
+                  value={form.reference}
+                  onChange={setField("reference")}
+                  disabled={pending || completed}
+                  className={inputClass}
+                  placeholder="Torre, apartamento, punto de referencia"
+                />
+              </Field>
+            </div>
+          ) : null}
+
+          {!isGuest ? (
+            <Link
+              href="/cuenta/direcciones"
+              className="mt-4 inline-flex text-xs font-semibold text-carbon underline underline-offset-4 hover:text-terracotta-deep"
+            >
+              Gestionar direcciones
+            </Link>
+          ) : null}
         </section>
 
-        <section aria-labelledby="checkout-notes" className="rounded-xl border border-border bg-card p-6">
+        <section
+          aria-labelledby="checkout-notes"
+          className="rounded-xl border border-border bg-card p-6"
+        >
           <h2
             id="checkout-notes"
             className="font-heading text-lg font-semibold text-carbon"
@@ -320,7 +650,7 @@ export function CheckoutClient({
             </div>
 
             <SlideToConfirm
-              key={`${paymentMethod}-${addressId ?? "sin-direccion"}`}
+              key={`${paymentMethod}-${usingNewAddress ? "nueva" : addressId ?? "sin-direccion"}`}
               label="Desliza para continuar"
               confirmingLabel="Creando pedido"
               doneLabel="Pedido creado"
@@ -329,7 +659,6 @@ export function CheckoutClient({
                 pending ||
                 completed ||
                 !acceptedLegal ||
-                !addressId ||
                 items.length === 0
               }
               resetAfter={null}
@@ -361,7 +690,10 @@ export function CheckoutClient({
                     {item.name}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {[item.size ? `Talla ${item.size}` : null, item.color ? `Color ${item.color}` : null]
+                    {[
+                      item.size ? `Talla ${item.size}` : null,
+                      item.color ? `Color ${item.color}` : null,
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                     {item.size || item.color ? " · " : ""}
@@ -400,7 +732,9 @@ export function CheckoutClient({
 
           <p
             className={`mt-3 text-xs leading-relaxed ${
-              shipping.shippingFree ? "text-terracotta-deep" : "text-muted-foreground"
+              shipping.shippingFree
+                ? "text-terracotta-deep"
+                : "text-muted-foreground"
             }`}
           >
             {shipping.shippingFree
@@ -447,7 +781,9 @@ function PaymentOption({
     <label
       className={cn(
         "flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors",
-        checked ? "border-carbon bg-muted/40" : "border-border hover:border-coffee/40",
+        checked
+          ? "border-carbon bg-muted/40"
+          : "border-border hover:border-coffee/40",
         disabled && "cursor-not-allowed opacity-60",
       )}
     >
