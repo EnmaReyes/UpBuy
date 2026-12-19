@@ -875,8 +875,10 @@ export type AdminSecurityOverview = {
     currentSessionId: string | null;
   };
   policy: {
-    idleMinutes: number;
-    maxHours: number;
+    /** La sesión no vence por tiempo; solo se revoca de forma explícita. */
+    persistent: boolean;
+    idleMinutes: number | null;
+    maxHours: number | null;
     stepUpMinutes: number;
   };
 };
@@ -886,7 +888,8 @@ export type AdminSessionInfo = {
   id: string;
   createdAt: string;
   lastSeenAt: string | null;
-  expiresAt: string;
+  /** `null` = la sesión no vence por tiempo. */
+  expiresAt: string | null;
   mfaAt: string | null;
   ip: string | null;
   userAgent: string | null;

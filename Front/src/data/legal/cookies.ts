@@ -96,7 +96,7 @@ export const cookiesDocument: LegalDocument = {
               "Cookie httpOnly",
               "UPBUY",
               "Mantener la sesión iniciada y autenticar las solicitudes al backend.",
-              "Sesión; máximo 12 horas.",
+              "Persistente; se renueva al usarla y se elimina al cerrar sesión (máximo técnico del navegador: 400 días).",
               "Ejecución del contrato y seguridad.",
             ],
             [
@@ -104,7 +104,7 @@ export const cookiesDocument: LegalDocument = {
               "Cookie legible",
               "UPBUY",
               "Marcador que evita consultar la sesión en cada visita. No es una credencial.",
-              "12 horas.",
+              "Persistente; se renueva al confirmar la sesión (máximo 400 días).",
               "Interés legítimo en el rendimiento y la seguridad.",
             ],
             [

@@ -11,6 +11,7 @@
 const {
   SESSION_COOKIE_NAME,
   SESSION_COOKIE_LEGACY_NAME,
+  SESSION_COOKIE_MAX_AGE_MS,
 } = require("../config.js");
 
 const isProduction = () => process.env.NODE_ENV === "production";
@@ -45,8 +46,13 @@ const readSessionToken = (req) => {
 
 const hasSessionCookie = (req) => Boolean(readSessionToken(req));
 
-const setSessionCookie = (res, token, { maxAge } = {}) =>
-  res.cookie(SESSION_COOKIE_NAME, token, sessionCookieOptions({ maxAge }));
+// Cookie persistente: sobrevive al cierre del navegador. El tope tecnico de
+// los navegadores es ~400 dias; la renovacion deslizante repone la ventana.
+const setSessionCookie = (
+  res,
+  token,
+  { maxAge = SESSION_COOKIE_MAX_AGE_MS } = {},
+) => res.cookie(SESSION_COOKIE_NAME, token, sessionCookieOptions({ maxAge }));
 
 const clearSessionCookies = (res) => {
   for (const name of cookieNames()) {
@@ -62,4 +68,5 @@ module.exports = {
   hasSessionCookie,
   setSessionCookie,
   clearSessionCookies,
+  SESSION_COOKIE_MAX_AGE_MS,
 };

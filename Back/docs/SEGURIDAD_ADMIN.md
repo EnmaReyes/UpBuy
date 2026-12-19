@@ -393,8 +393,8 @@ POST /api/auth/login { username, password }
 
 POST /api/auth/admin/mfa { challengeId, code }
   → verifica TOTP o código de respaldo
-  → crea admin_sessions (2 h idle / 8 h absolutas)
-  → cookie con JWT { sub, sid, ver }
+  → crea admin_sessions (sin vencimiento por tiempo; solo revocación explícita)
+  → cookie persistente con JWT { sub, sid, ver } sin `exp`
   → 200 { user }
 ```
 
@@ -439,7 +439,7 @@ POST /api/auth/admin/mfa { challengeId, code }
 | `Rutas/auth.js` | Rutas nuevas de MFA, step-up y sesiones. |
 | `Middlewares/requireTrustedOrigin.js` (nuevo) | Origin + cabecera CSRF. |
 | `Middlewares/rateLimits.js` | Límite por cuenta en login/MFA. |
-| `config.js` | `JWT_SECRET` fuerte obligatorio; `FRONTEND_URLS`; `ADMIN_MFA_REQUIRED`; `ADMIN_SESSION_IDLE_MINUTES`; `ADMIN_SESSION_MAX_HOURS`; `ADMIN_MFA_ENCRYPTION_KEY`. |
+| `config.js` | `JWT_SECRET` fuerte obligatorio; `FRONTEND_URLS`; `ADMIN_MFA_REQUIRED`; `ADMIN_MFA_ENCRYPTION_KEY`; `SESSION_COOKIE_MAX_AGE_DAYS` (400 por defecto) y `SESSION_COOKIE_REFRESH_DAYS` (30). La sesión no vence por tiempo. |
 | `DataBase/ensureAdminSecuritySchema.js` (nuevo) | Columnas y tablas idempotentes. |
 | `scripts/grantAdmin.js` (nuevo) | Bootstrap del primer superadmin desde CLI, con confirmación y auditoría. |
 | `scripts/migrateAdminSecurity.js` (nuevo) | Backfill de `role` desde `admin` y verificación. |
@@ -534,8 +534,9 @@ Detalle de la implementación:
   `admin_backup_codes` (ADM-S2); CHECK de roles, backfill
   `admin=true → role='admin'` y sincronización de la columna legacy `admin`.
 - `Services/permissions.js`: mapa estático rol → permisos (4.2).
-- `Services/adminSessions.js`: creación, vigencia (2 h idle / 8 h absolutas),
-  `touch`, revocación individual y masiva, y `recordAuthEvent`.
+- `Services/adminSessions.js`: creación de sesiones sin vencimiento por tiempo
+  ni inactividad (`expiresAt` nullable, solo revocación explícita), `touch`,
+  revocación individual y masiva, y `recordAuthEvent`.
 - `Middleware/auth.js`: `requireAdminSession` (rol actual, `disabled`,
   `tokenVersion` y `sid` vivo) + `requirePermission`. `requireAdmin` queda como
   alias para no romper rutas existentes.

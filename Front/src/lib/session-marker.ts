@@ -9,7 +9,10 @@
 // devuelve 401/404 y el marcador se limpia.
 
 const MARKER = "upbuy_session";
-const MAX_AGE_SECONDS = 12 * 60 * 60; // igual que la cookie de sesión
+// Tope técnico de los navegadores para cookies persistentes (~400 días). La
+// sesión real no vence: la cookie del backend se renueva de forma deslizante y
+// este marcador se refresca al confirmar la sesión.
+const MAX_AGE_SECONDS = 400 * 24 * 60 * 60;
 
 const isBrowser = () => typeof document !== "undefined";
 

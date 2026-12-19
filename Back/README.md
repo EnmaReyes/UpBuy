@@ -685,6 +685,17 @@ contra la base el rol, la cuenta activa, `tokenVersion` y la sesión (`sid`)
 registrada en `admin_sessions`. Logout, cambio de rol y `revoke-all` revocan
 la sesión de inmediato; el token no espera a expirar.
 
+La sesión **no vence por tiempo para ningún rol** (usuario, support, admin o
+superadmin): el JWT se emite sin `exp` y `requireAuth` valida en cada petición
+que la cuenta siga activa y que `tokenVersion` coincida con la base. La cookie
+es persistente y se renueva de forma deslizante; los navegadores limitan su
+vida a ~400 días (`SESSION_COOKIE_MAX_AGE_DAYS=400`,
+`SESSION_COOKIE_REFRESH_DAYS=30`). Las sesiones administrativas tampoco vencen
+por inactividad ni duración máxima: solo se cierran por logout, revocación
+explícita, cambio de rol o desactivación de la cuenta (`admin_sessions.expiresAt`
+quedó nullable y ya no participa en la validación). El step-up reciente para
+acciones destructivas se mantiene igual.
+
 #### MFA obligatorio para administradores (ADM-S2)
 
 Con `ADMIN_MFA_REQUIRED=true` (default en producción), todo rol del panel
@@ -760,12 +771,14 @@ npm run db:migrate:admin
 
 #### Endurecimiento de sesión, IP y auditoría (ADM-S4)
 
-- **Cookie `__Host-`**: en producción la sesión viaja en
+- **Cookie `__Host-` persistente**: en producción la sesión viaja en
   `__Host-upbuy_session` (`Secure`, `Path=/`, sin `Domain`), que ningún
   subdominio puede sobrescribir. Fuera de producción se mantiene
-  `access_token`. Durante la transición el backend lee **ambas** cookies y el
-  logout limpia las dos; `Front/src/proxy.ts` también acepta las dos. El nombre
-  se puede forzar con `SESSION_COOKIE_NAME` (coordinado con el front).
+  `access_token`. La cookie es persistente (sobrevive al cierre del navegador)
+  y se renueva de forma deslizante. Durante la transición el backend lee
+  **ambas** cookies y el logout limpia las dos; `Front/src/proxy.ts` también
+  acepta las dos. El nombre se puede forzar con `SESSION_COOKIE_NAME`
+  (coordinado con el front).
 - **Rotación de sesión**: al validar el step-up se crea una sesión nueva,
   se revoca la anterior y se reemite el JWT/cookie
   (`rotateAdminSession`). Un código interceptado no reutiliza el `sid` viejo.

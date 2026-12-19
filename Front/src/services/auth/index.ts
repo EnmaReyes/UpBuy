@@ -188,7 +188,11 @@ export async function getSessionClient(): Promise<AuthUser | null> {
 
   const { status, data } = await apiSessionProbe<AuthUser>("/api/auth/me");
 
-  if (data) return data;
+  if (data) {
+    // Refresca el marcador legible: la sesión no vence y la cookie se renueva.
+    setSessionMarker();
+    return data;
+  }
 
   // 401/404 = la sesión ya no vale (caducada o de un usuario que ya no existe).
   if (status === 401 || status === 404) {

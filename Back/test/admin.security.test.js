@@ -171,8 +171,9 @@ test("GET /api/admin/admins/security no expone secretos", async (t) => {
     assert.equal(result.body.backupCodes.remaining, backupCodes.length);
     assert.equal(result.body.sessions.active, 1);
     assert.equal(result.body.sessions.currentSessionId, session.id);
-    assert.ok(Number.isFinite(result.body.policy.idleMinutes));
-    assert.ok(Number.isFinite(result.body.policy.maxHours));
+    assert.equal(result.body.policy.persistent, true);
+    assert.equal(result.body.policy.idleMinutes, null);
+    assert.equal(result.body.policy.maxHours, null);
     assert.ok(Number.isFinite(result.body.policy.stepUpMinutes));
 
     const serialized = JSON.stringify(result.body);

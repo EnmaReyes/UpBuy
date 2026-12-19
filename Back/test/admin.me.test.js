@@ -134,7 +134,7 @@ test("GET /api/admin/me no expone campos sensibles", async (t) => {
     assert.equal(result.body.mfaEnabled, true);
     assert.ok(Array.isArray(result.body.permissions));
     assert.ok(result.body.permissions.includes("audit.read"));
-    assert.ok(result.body.session?.expiresAt);
+    assert.equal(result.body.session?.expiresAt, null);
     assert.ok(result.body.session?.mfaAt);
 
     const serialized = JSON.stringify(result.body);

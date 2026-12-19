@@ -1,12 +1,6 @@
 const bcrypt = require("bcryptjs");
 const { Usuarios } = require("../DataBase/models/Usuarios.js");
-const jwt = require("jsonwebtoken");
 const {
-  JWT_SECRET,
-  JWT_ALGORITHM,
-  JWT_ISSUER,
-  JWT_AUDIENCE,
-  ADMIN_SESSION_MAX_HOURS,
   ADMIN_MFA_REQUIRED,
   ADMIN_STEP_UP_MINUTES,
 } = require("../config.js");
@@ -37,14 +31,15 @@ const {
   clearSessionCookies,
   readSessionToken,
 } = require("../Services/sessionCookie.js");
+const {
+  signSessionToken: signSessionJwt,
+  verifySessionToken,
+} = require("../Services/sessionToken.js");
 const { isRequestIpAllowed } = require("../Middlewares/requireAdminIp.js");
 const { notifyFailedAttempts } = require("../Services/securityAlerts.js");
 const { createLogger } = require("../Utils/logger.js");
 
 const log = createLogger("auth");
-
-const TOKEN_EXPIRATION = "12h";
-const COOKIE_MAX_AGE = 12 * 60 * 60 * 1000; // 12 horas
 
 // Mensaje unico para cualquier fallo de credenciales. Si el usuario no existe
 // o la cuenta es social, la respuesta es la misma que para una contrasena
@@ -56,33 +51,15 @@ const CREDENTIALS_ERROR = "Usuario o contraseña incorrectos";
 const DUMMY_PASSWORD_HASH =
   "$2a$10$ScN4hh.0kIRpu5r/Hg/IEe2bKa2XrbUdRM4FEwmhGlMh02NhbCrFW";
 
-const verifyOptions = {
-  algorithms: [JWT_ALGORITHM],
-  issuer: JWT_ISSUER,
-  audience: JWT_AUDIENCE,
-};
-
-// Firma el JWT de sesion. Compartido por login y rotacion de step-up.
-const signSessionToken = (user, { sessionId = null, mfaAt = null } = {}) => {
-  const role = resolveRole(user);
-  const admin = isAdminRole(role);
-  const payload = { id: user.id, ver: Number(user.tokenVersion || 0) };
-  if (sessionId) payload.sid = sessionId;
-  if (mfaAt) payload.mfaAt = new Date(mfaAt).toISOString();
-
-  return jwt.sign(payload, JWT_SECRET, {
-    algorithm: JWT_ALGORITHM,
-    issuer: JWT_ISSUER,
-    audience: JWT_AUDIENCE,
-    subject: String(user.id),
-    expiresIn: admin ? `${ADMIN_SESSION_MAX_HOURS}h` : TOKEN_EXPIRATION,
+// Firma el JWT de sesion. Compartido por login y rotacion de step-up. No
+// lleva `exp`: la sesion no vence por tiempo para ningun rol.
+const signSessionToken = (user, { sessionId = null, mfaAt = null } = {}) =>
+  signSessionJwt({
+    id: user.id,
+    tokenVersion: user.tokenVersion,
+    sessionId,
+    mfaAt,
   });
-};
-
-const cookieMaxAgeFor = (user) =>
-  isAdminRole(resolveRole(user))
-    ? ADMIN_SESSION_MAX_HOURS * 60 * 60 * 1000
-    : COOKIE_MAX_AGE;
 
 // Emite la sesion propia de UPBUY (JWT en cookie httpOnly) y responde con el
 // usuario sin la contrasena. Compartida por login tradicional y social.
@@ -115,7 +92,7 @@ const issueSession = async (res, user, req = null, { mfaAt = null } = {}) => {
     ...userData
   } = user.toJSON();
 
-  setSessionCookie(res, token, { maxAge: cookieMaxAgeFor(user) });
+  setSessionCookie(res, token);
   return res.status(200).json(userData);
 };
 
@@ -489,7 +466,7 @@ const stepUpAdmin = async (req, res) => {
       sessionId: rotated.id,
       mfaAt,
     });
-    setSessionCookie(res, token, { maxAge: cookieMaxAgeFor(user) });
+    setSessionCookie(res, token);
 
     await recordAuthEvent({
       userId: user.id,
@@ -504,7 +481,8 @@ const stepUpAdmin = async (req, res) => {
       method: result.method,
       mfaAt: mfaAt.toISOString(),
       maxAgeMinutes: ADMIN_STEP_UP_MINUTES,
-      sessionExpiresAt: rotated.expiresAt,
+      // La sesion ya no vence por tiempo.
+      sessionExpiresAt: null,
     });
   } catch (error) {
     log.error("Error en el step-up administrativo", { error: error.message });
@@ -656,13 +634,8 @@ const enrollAdminMfa = async (req, res) => {
 // Usado por el frontend para refrescar los datos de sesion.
 const me = async (req, res) => {
   try {
-    const token = readSessionToken(req);
-    if (!token) {
-      return res.status(401).json("No autenticado");
-    }
-    const userInfo = jwt.verify(token, JWT_SECRET, verifyOptions);
-
-    const user = await Usuarios.findByPk(userInfo.id, {
+    // El middleware ya verifico firma, cuenta activa y tokenVersion.
+    const user = await Usuarios.findByPk(req.user.id, {
       attributes: {
         exclude: ["password", "gmailRefreshToken", "mfaSecretEncrypted"],
       },
@@ -682,7 +655,7 @@ const logout = async (req, res) => {
 
     if (token) {
       try {
-        const payload = jwt.verify(token, JWT_SECRET, verifyOptions);
+        const payload = verifySessionToken(token);
         if (payload.sid) {
           await revokeSession({ sessionId: payload.sid, userId: payload.id });
         }

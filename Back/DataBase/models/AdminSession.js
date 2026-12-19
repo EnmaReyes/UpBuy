@@ -35,10 +35,11 @@ const AdminSession = sequelize.define(
       allowNull: false,
       defaultValue: DataTypes.NOW,
     },
-    // Limite absoluto, independiente de la actividad.
+    // Se conserva por compatibilidad con el esquema historico. La sesion ya no
+    // vence por tiempo: se crea en NULL y no participa en la validacion.
     expiresAt: {
       type: DataTypes.DATE,
-      allowNull: false,
+      allowNull: true,
     },
     // Momento del ultimo segundo factor validado. Se usara en ADM-S2/S3
     // para exigir step-up en acciones destructivas.

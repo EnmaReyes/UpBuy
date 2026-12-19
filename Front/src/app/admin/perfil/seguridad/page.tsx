@@ -127,7 +127,9 @@ export default async function AdminSecurityPage() {
               Inactividad máxima
             </dt>
             <dd className="mt-0.5 text-sm font-medium text-carbon tabular-nums">
-              {policy.idleMinutes} minutos
+              {policy.idleMinutes === null
+                ? "Sin vencimiento"
+                : `${policy.idleMinutes} minutos`}
             </dd>
           </div>
           <div>
@@ -135,7 +137,9 @@ export default async function AdminSecurityPage() {
               Duración máxima
             </dt>
             <dd className="mt-0.5 text-sm font-medium text-carbon tabular-nums">
-              {policy.maxHours} horas
+              {policy.maxHours === null
+                ? "Permanente"
+                : `${policy.maxHours} horas`}
             </dd>
           </div>
         </dl>

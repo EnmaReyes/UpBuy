@@ -1,29 +1,21 @@
 // Sesiones administrativas y auditoria de autenticacion (ADM-S1).
 //
-// Reglas de vigencia (docs/SEGURIDAD_ADMIN.md):
-//   - 2 h de inactividad (`ADMIN_SESSION_IDLE_MINUTES`).
-//   - 8 h absolutas desde el login (`ADMIN_SESSION_MAX_HOURS`).
-//   - Revocacion inmediata en logout, cambio de rol o cierre manual.
+// La sesion administrativa NO vence por tiempo ni por inactividad. Se cierra
+// solo con una revocacion explicita: logout, "cerrar todas las sesiones",
+// cambio de rol, cuenta desactivada o incremento de `tokenVersion`.
+//
+// `expiresAt` se conserva en el modelo por compatibilidad con el esquema, pero
+// se crea en NULL y no participa en la validacion. `lastSeenAt` sigue
+// actualizandose solo para mostrarlo en el panel.
 //
 // Este servicio no decide permisos: solo dice si la sesion esta viva. El rol
 // y los permisos se resuelven en Services/permissions.js a partir de la base.
 
 const {
-  ADMIN_SESSION_IDLE_MINUTES,
-  ADMIN_SESSION_MAX_HOURS,
-} = require("../config.js");
-const {
   AdminSession,
   AuthEvent,
 } = require("../DataBase/models/index.js");
-const { Op } = require("sequelize");
 const { logger } = require("../Utils/logger.js");
-
-const IDLE_MINUTES = Math.max(1, Number(ADMIN_SESSION_IDLE_MINUTES) || 120);
-const MAX_HOURS = Math.max(1, Number(ADMIN_SESSION_MAX_HOURS) || 8);
-
-const IDLE_MS = IDLE_MINUTES * 60 * 1000;
-const MAX_MS = MAX_HOURS * 60 * 60 * 1000;
 
 // Si la ultima peticion fue hace menos de esto, no vale la pena escribir en la
 // base solo para mover lastSeenAt.
@@ -43,20 +35,20 @@ const getClientMeta = (req) => ({
 // Crea la sesion y devuelve el registro. El `sid` viaja en el JWT.
 const createAdminSession = async ({ userId, req, mfaAt = null } = {}) => {
   const meta = getClientMeta(req);
-  const now = new Date();
 
   return AdminSession.create({
     userId,
-    lastSeenAt: now,
-    expiresAt: new Date(now.getTime() + MAX_MS),
+    lastSeenAt: new Date(),
+    expiresAt: null,
     mfaAt,
     ip: meta.ip,
     userAgent: meta.userAgent,
   });
 };
 
-// Devuelve la sesion solo si pertenece al usuario, no esta revocada, no paso
-// el limite absoluto y no supero la inactividad permitida.
+// Devuelve la sesion solo si pertenece al usuario y no esta revocada. No hay
+// vencimiento por tiempo ni por inactividad: la vida la decide el usuario o un
+// superadministrador, no el reloj.
 const findActiveSession = async ({ sessionId, userId } = {}) => {
   if (!sessionId || !userId) return null;
 
@@ -64,17 +56,6 @@ const findActiveSession = async ({ sessionId, userId } = {}) => {
     where: { id: sessionId, userId },
   });
   if (!session || session.revokedAt) return null;
-
-  const now = Date.now();
-  const expiresAt = session.expiresAt
-    ? new Date(session.expiresAt).getTime()
-    : 0;
-  if (!expiresAt || expiresAt <= now) return null;
-
-  const lastSeenAt = session.lastSeenAt
-    ? new Date(session.lastSeenAt).getTime()
-    : 0;
-  if (!lastSeenAt || now - lastSeenAt > IDLE_MS) return null;
 
   return session;
 };
@@ -152,28 +133,21 @@ const rotateAdminSession = async ({
 const listActiveSessions = async (userId) => {
   if (!userId) return [];
 
-  const now = new Date();
   const sessions = await AdminSession.findAll({
     where: {
       userId,
       revokedAt: null,
-      expiresAt: { [Op.gt]: now },
     },
     order: [["lastSeenAt", "DESC"]],
   });
 
   return sessions
-    .filter((session) => {
-      const lastSeen = session.lastSeenAt
-        ? new Date(session.lastSeenAt).getTime()
-        : 0;
-      return lastSeen && Date.now() - lastSeen <= IDLE_MS;
-    })
     .map((session) => ({
       id: session.id,
       createdAt: session.createdAt,
       lastSeenAt: session.lastSeenAt,
-      expiresAt: session.expiresAt,
+      // La sesion no vence por tiempo; se conserva la clave por contrato.
+      expiresAt: null,
       mfaAt: session.mfaAt,
       ip: session.ip,
       userAgent: session.userAgent,
@@ -212,10 +186,6 @@ const recordAuthEvent = async ({
 };
 
 module.exports = {
-  IDLE_MINUTES,
-  MAX_HOURS,
-  IDLE_MS,
-  MAX_MS,
   getClientMeta,
   createAdminSession,
   findActiveSession,

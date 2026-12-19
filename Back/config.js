@@ -119,21 +119,30 @@ const toBool = (value, fallback = false) => {
 };
 
 // ---------------------------------------------------------------------------
-// Sesiones administrativas (ADM-S1)
+// Durabilidad de la cookie de sesion (ADM-S1)
 //
-// - IDLE: minutos de inactividad permitidos.
-// - MAX: limite absoluto desde el login, aunque haya actividad.
-// Los valores se acotan para que una variable mal escrita no cree sesiones
-// eternas ni de un minuto.
+// La sesion no vence por tiempo para ningun rol. El JWT se emite sin `exp` y
+// la unica revocacion valida es explicita (logout, revocar sesiones, cambio de
+// rol o cuenta desactivada/tokenVersion).
+//
+// Una cookie persistente no puede durar "para siempre": los navegadores
+// limitan su vida a ~400 dias. Por eso se emite con ese tope y se renueva de
+// forma deslizante: cuando el token supera SESSION_COOKIE_REFRESH_DAYS se
+// reemite la cookie con la ventana completa.
 // ---------------------------------------------------------------------------
-const ADMIN_SESSION_IDLE_MINUTES = Math.min(
-  Math.max(toNumber(process.env.ADMIN_SESSION_IDLE_MINUTES, 120), 5),
-  24 * 60,
+const SESSION_COOKIE_MAX_AGE_DAYS = Math.min(
+  Math.max(toNumber(process.env.SESSION_COOKIE_MAX_AGE_DAYS, 400), 1),
+  400,
 );
-const ADMIN_SESSION_MAX_HOURS = Math.min(
-  Math.max(toNumber(process.env.ADMIN_SESSION_MAX_HOURS, 8), 1),
-  24 * 7,
+const SESSION_COOKIE_MAX_AGE_MS =
+  SESSION_COOKIE_MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
+
+const SESSION_COOKIE_REFRESH_DAYS = Math.min(
+  Math.max(toNumber(process.env.SESSION_COOKIE_REFRESH_DAYS, 30), 1),
+  SESSION_COOKIE_MAX_AGE_DAYS,
 );
+const SESSION_COOKIE_REFRESH_MS =
+  SESSION_COOKIE_REFRESH_DAYS * 24 * 60 * 60 * 1000;
 
 // ---------------------------------------------------------------------------
 // MFA de administradores (ADM-S2)
@@ -433,9 +442,11 @@ module.exports = {
   JWT_ISSUER,
   JWT_AUDIENCE,
 
-  // Sesiones administrativas revocables (ADM-S1).
-  ADMIN_SESSION_IDLE_MINUTES,
-  ADMIN_SESSION_MAX_HOURS,
+  // Durabilidad de la cookie de sesion (ADM-S1).
+  SESSION_COOKIE_MAX_AGE_DAYS,
+  SESSION_COOKIE_MAX_AGE_MS,
+  SESSION_COOKIE_REFRESH_DAYS,
+  SESSION_COOKIE_REFRESH_MS,
 
   // MFA TOTP de administradores (ADM-S2).
   ADMIN_MFA_REQUIRED,

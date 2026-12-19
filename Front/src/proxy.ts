@@ -4,8 +4,9 @@ import { NextResponse, type NextRequest } from "next/server";
 //
 // El front NO valida el JWT: el secreto vive solo en el backend. Aquí se
 // comprueba únicamente que exista la cookie de sesión para redirigir temprano
-// y evitar renderizar la cuenta. La validación real (firma y expiración) la
-// hace el backend en cada petición, y la página de cuenta vuelve a comprobarlo.
+// y evitar renderizar la cuenta. La validación real (firma, cuenta activa y
+// revocación; la sesión no vence por tiempo) la hace el backend en cada
+// petición, y la página de cuenta vuelve a comprobarlo.
 //
 // Next.js 16 renombró el archivo `middleware.ts` a `proxy.ts` y la función
 // exportada de `middleware` a `proxy` (el anterior está deprecado).

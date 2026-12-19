@@ -34,7 +34,7 @@ const me = async (req, res) => {
     }
 
     const session = await AdminSession.findByPk(req.user.sessionId, {
-      attributes: ["expiresAt", "mfaAt"],
+      attributes: ["mfaAt"],
     });
 
     return res.status(200).json({
@@ -50,7 +50,8 @@ const me = async (req, res) => {
       mfaEnabled: Boolean(user.mfaEnabled),
       session: session
         ? {
-            expiresAt: session.expiresAt,
+            // La sesion no vence por tiempo; se conserva la clave por contrato.
+            expiresAt: null,
             mfaAt: session.mfaAt,
           }
         : null,

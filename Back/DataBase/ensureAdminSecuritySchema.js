@@ -60,7 +60,11 @@ const getSchemaState = async (transaction) => {
                   AND column_name = 'lastLoginAt')      AS "hasLastLoginAt",
        EXISTS (SELECT 1 FROM information_schema.columns
                 WHERE table_schema = 'public' AND table_name = 'usuarios'
-                  AND column_name = 'lastLoginIp')      AS "hasLastLoginIp"`,
+                  AND column_name = 'lastLoginIp')      AS "hasLastLoginIp",
+       EXISTS (SELECT 1 FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'admin_sessions'
+                  AND column_name = 'expiresAt'
+                  AND is_nullable = 'YES')              AS "expiresAtNullable"`,
     { transaction },
   );
 
@@ -80,6 +84,7 @@ const needsMigration = (state) => {
     !state.hasLastLoginAt ||
     !state.hasLastLoginIp ||
     !state.hasAdminSessions ||
+    !state.expiresAtNullable ||
     !state.hasAuthEvents ||
     !state.hasMfaChallenges ||
     !state.hasBackupCodes
@@ -192,6 +197,14 @@ const applySchema = async (transaction) => {
   await sequelize.query(
     `CREATE INDEX IF NOT EXISTS admin_sessions_user_active_idx
        ON admin_sessions ("userId", "revokedAt")`,
+    { transaction },
+  );
+
+  // Las sesiones ya no vencen por tiempo. `expiresAt` queda nullable para no
+  // romper bases existentes y porque las filas nuevas se crean en NULL.
+  await sequelize.query(
+    `ALTER TABLE admin_sessions
+       ALTER COLUMN "expiresAt" DROP NOT NULL`,
     { transaction },
   );
 

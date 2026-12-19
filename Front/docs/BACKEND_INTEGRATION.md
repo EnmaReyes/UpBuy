@@ -515,8 +515,12 @@ El teléfono se guarda normalizado a formato LATAM (`+57…`).
 
 ### Sesión
 
-- `POST /auth/login` → usuario (sin `password`) + cookie `access_token`
-  (`httpOnly`, 12 h). En dev `sameSite=lax`; en producción `none` + `secure`.
+- `POST /auth/login` → usuario (sin `password`) + cookie de sesión `httpOnly`
+  persistente (en producción `__Host-upbuy_session`; en dev `access_token`). El
+  JWT no lleva `exp`: la sesión no vence por tiempo para ningún rol. La cookie
+  se renueva de forma deslizante (tope técnico del navegador: ~400 días). En
+  dev `sameSite=lax`; en producción `none` + `secure`. La sesión solo se cierra
+  con logout, revocación explícita o cuenta desactivada/`tokenVersion`.
 - `POST /auth/register` → texto `"Usuario creado con éxito"`; **no** emite
   sesión, así que el front inicia sesión después.
 - `GET /auth/me` → usuario o 401.
@@ -528,13 +532,13 @@ En el front:
 - Las mutaciones usan `credentials: "include"` (`apiSend`).
 - Los Server Components reenvían la cookie con `serverFetch` (`next/headers`).
 - El middleware solo comprueba que la cookie **exista**; la validez la decide
-  el backend. Una cookie caducada cae en `/login` sin bucles de redirección.
+  el backend. Una sesión revocada cae en `/login` sin bucles de redirección.
 - `missing`/`profileComplete` se recalculan en el backend en cada cambio de
   perfil o de direcciones; el front solo los muestra.
 - El navbar usa un marcador propio (`upbuy_session`, legible) para no sondear
-  `/api/auth/me` en cada visita anónima. No es una credencial: si la cookie real
-  caduca o apunta a un usuario borrado, la sonda devuelve 401/404, el marcador
-  se limpia y el backend sigue siendo la única fuente de verdad.
+  `/api/auth/me` en cada visita anónima. No es una credencial: si la sesión fue
+  revocada o apunta a un usuario borrado, la sonda devuelve 401/404, el
+  marcador se limpia y el backend sigue siendo la única fuente de verdad.
 
 ### Direcciones (Address)
 

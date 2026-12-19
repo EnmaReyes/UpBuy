@@ -127,17 +127,6 @@ const callMiddleware = (middleware, req) =>
 // F-01: el rol no viaja en el JWT
 // ---------------------------------------------------------------------------
 
-test("requireAuth ignora el claim admin del token", async () => {
-  const token = signToken({ id: "usuario-1", admin: true });
-  const req = makeReq({ cookies: { access_token: token } });
-
-  const result = await callMiddleware(requireAuth, req);
-
-  assert.equal(result.passed, true);
-  assert.deepEqual(req.user, { id: "usuario-1" });
-  assert.equal("admin" in req.user, false);
-});
-
 test("requireAuth rechaza un token firmado con otro secreto", async () => {
   const token = signToken(
     { id: "usuario-1", admin: true },
@@ -540,6 +529,190 @@ const skipIfNoDb = (t) => {
   return false;
 };
 
+test("requireAuth ignora el claim admin del token", async (t) => {
+  if (skipIfNoDb(t)) return;
+
+  const stamp = Date.now();
+  const user = await Usuarios.create({
+    username: `plain${stamp}`,
+    email: `plain${stamp}@test.local`,
+    password: "x",
+    role: "customer",
+    admin: false,
+  });
+
+  try {
+    const token = signToken({
+      id: user.id,
+      ver: user.tokenVersion,
+      admin: true,
+    });
+    const req = makeReq({ cookies: { access_token: token } });
+
+    const result = await callMiddleware(requireAuth, req);
+
+    assert.equal(result.passed, true);
+    assert.equal(req.user.id, user.id);
+    assert.equal("admin" in req.user, false);
+  } finally {
+    await Usuarios.destroy({ where: { id: user.id } });
+  }
+});
+
+test("requireAuth acepta un token sin exp para una cuenta activa", async (t) => {
+  if (skipIfNoDb(t)) return;
+
+  const stamp = Date.now();
+  const user = await Usuarios.create({
+    username: `permanent${stamp}`,
+    email: `permanent${stamp}@test.local`,
+    password: "x",
+    role: "customer",
+  });
+
+  try {
+    const { signSessionToken } = require("../Services/sessionToken.js");
+    const token = signSessionToken({
+      id: user.id,
+      tokenVersion: user.tokenVersion,
+    });
+    const decoded = jwt.decode(token);
+    assert.equal("exp" in decoded, false);
+
+    const req = makeReq({ cookies: { access_token: token } });
+    const result = await callMiddleware(requireAuth, req);
+    assert.equal(result.passed, true);
+    assert.equal(req.user.id, user.id);
+  } finally {
+    await Usuarios.destroy({ where: { id: user.id } });
+  }
+});
+
+test("requireAuth rechaza cuenta desactivada o tokenVersion obsoleta", async (t) => {
+  if (skipIfNoDb(t)) return;
+
+  const stamp = Date.now();
+  const disabled = await Usuarios.create({
+    username: `off${stamp}`,
+    email: `off${stamp}@test.local`,
+    password: "x",
+    disabled: true,
+  });
+  const stale = await Usuarios.create({
+    username: `staleuser${stamp}`,
+    email: `staleuser${stamp}@test.local`,
+    password: "x",
+  });
+
+  try {
+    const { signSessionToken } = require("../Services/sessionToken.js");
+
+    const disabledToken = signSessionToken({
+      id: disabled.id,
+      tokenVersion: disabled.tokenVersion,
+    });
+    const disabledResult = await callMiddleware(
+      requireAuth,
+      makeReq({ cookies: { access_token: disabledToken } }),
+    );
+    assert.equal(disabledResult.passed, false);
+    assert.equal(disabledResult.status, 401);
+
+    const staleToken = signSessionToken({
+      id: stale.id,
+      tokenVersion: stale.tokenVersion,
+    });
+    await stale.update({ tokenVersion: Number(stale.tokenVersion || 0) + 1 });
+    const staleResult = await callMiddleware(
+      requireAuth,
+      makeReq({ cookies: { access_token: staleToken } }),
+    );
+    assert.equal(staleResult.passed, false);
+    assert.equal(staleResult.status, 401);
+    assert.equal(staleResult.body.code, "SESSION_STALE");
+  } finally {
+    await Usuarios.destroy({ where: { id: [disabled.id, stale.id] } });
+  }
+});
+
+test("requireAuth renueva la cookie caducada sin emitir exp", async (t) => {
+  if (skipIfNoDb(t)) return;
+
+  const stamp = Date.now();
+  const user = await Usuarios.create({
+    username: `renew${stamp}`,
+    email: `renew${stamp}@test.local`,
+    password: "x",
+    role: "customer",
+  });
+
+  try {
+    // Token antiguo (iat hace 60 dias) sin claim exp.
+    const jwtLib = require("jsonwebtoken");
+    const oldIat = Math.floor(Date.now() / 1000) - 60 * 24 * 60 * 60;
+    const oldToken = jwtLib.sign(
+      { id: user.id, ver: user.tokenVersion, iat: oldIat },
+      JWT_SECRET,
+      {
+        algorithm: JWT_ALGORITHM,
+        issuer: JWT_ISSUER,
+        audience: JWT_AUDIENCE,
+        subject: String(user.id),
+      },
+    );
+
+    let setCookieArgs = null;
+    const res = {
+      cookie: (...args) => {
+        setCookieArgs = args;
+      },
+      status() {
+        return this;
+      },
+      json(body) {
+        return { body };
+      },
+    };
+
+    const next = () => {
+      next.called = true;
+      return true;
+    };
+    const req = makeReq({ cookies: { access_token: oldToken } });
+    await requireAuth(req, res, next);
+    assert.equal(next.called, true);
+    assert.ok(setCookieArgs);
+    const newPayload = jwtLib.decode(setCookieArgs[1]);
+    assert.equal("exp" in newPayload, false);
+    assert.ok(Number(newPayload.iat) > oldIat);
+
+    // Un token heredado con `exp` tambien se reemite sin vencimiento.
+    const legacyToken = jwtLib.sign(
+      { id: user.id, ver: user.tokenVersion },
+      JWT_SECRET,
+      {
+        algorithm: JWT_ALGORITHM,
+        issuer: JWT_ISSUER,
+        audience: JWT_AUDIENCE,
+        subject: String(user.id),
+        expiresIn: "5m",
+      },
+    );
+    setCookieArgs = null;
+    const legacyReq = makeReq({ cookies: { access_token: legacyToken } });
+    const legacyNext = () => {
+      legacyNext.called = true;
+      return true;
+    };
+    await requireAuth(legacyReq, res, legacyNext);
+    assert.equal(legacyNext.called, true);
+    assert.ok(setCookieArgs);
+    assert.equal("exp" in jwtLib.decode(setCookieArgs[1]), false);
+  } finally {
+    await Usuarios.destroy({ where: { id: user.id } });
+  }
+});
+
 test("un comprador no puede leer ni cancelar el pedido de otro", async (t) => {
   if (skipIfNoDb(t)) return;
 
@@ -682,6 +855,47 @@ test("tokenVersion obsoleto invalida la sesion del admin", async (t) => {
     assert.equal(result.passed, false);
     assert.equal(result.status, 401);
     assert.equal(result.body.code, "SESSION_STALE");
+  } finally {
+    await AdminSession.destroy({ where: { userId: admin.id } });
+    await Usuarios.destroy({ where: { id: admin.id } });
+  }
+});
+
+test("findActiveSession ignora expiresAt y la inactividad", async (t) => {
+  if (skipIfNoDb(t)) return;
+
+  const stamp = Date.now();
+  const admin = await Usuarios.create({
+    username: `persistent${stamp}`,
+    email: `persistent${stamp}@test.local`,
+    password: "x",
+    role: "admin",
+    admin: true,
+  });
+
+  const session = await createAdminSession({ userId: admin.id });
+
+  try {
+    // Simula una sesion vieja con fecha pasada y sin actividad reciente.
+    const oldDate = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
+    await AdminSession.update(
+      { expiresAt: oldDate, lastSeenAt: oldDate },
+      { where: { id: session.id } },
+    );
+
+    const active = await findActiveSession({
+      sessionId: session.id,
+      userId: admin.id,
+    });
+    assert.ok(active);
+    assert.equal(active.id, session.id);
+
+    await revokeSession({ sessionId: session.id, userId: admin.id });
+    const revoked = await findActiveSession({
+      sessionId: session.id,
+      userId: admin.id,
+    });
+    assert.equal(revoked, null);
   } finally {
     await AdminSession.destroy({ where: { userId: admin.id } });
     await Usuarios.destroy({ where: { id: admin.id } });

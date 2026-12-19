@@ -12,11 +12,7 @@
 //     `audit_logs` y `auth_events`.
 
 const { Op } = require("sequelize");
-const {
-  ADMIN_SESSION_IDLE_MINUTES,
-  ADMIN_SESSION_MAX_HOURS,
-  ADMIN_STEP_UP_MINUTES,
-} = require("../config.js");
+const { ADMIN_STEP_UP_MINUTES } = require("../config.js");
 const {
   listActiveSessions,
   revokeSession,
@@ -143,8 +139,10 @@ const securityOverview = async (req, res) => {
         currentSessionId: req.user.sessionId || null,
       },
       policy: {
-        idleMinutes: ADMIN_SESSION_IDLE_MINUTES,
-        maxHours: ADMIN_SESSION_MAX_HOURS,
+        // La sesion no vence por inactividad ni por duracion maxima.
+        persistent: true,
+        idleMinutes: null,
+        maxHours: null,
         stepUpMinutes: ADMIN_STEP_UP_MINUTES,
       },
     });

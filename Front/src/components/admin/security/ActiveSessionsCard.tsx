@@ -149,8 +149,10 @@ export function ActiveSessionsCard({
                   Última actividad {formatDateTime(session.lastSeenAt ?? session.createdAt)}
                 </p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  Inició {formatDateTime(session.createdAt)} · vence{" "}
-                  {formatDateTime(session.expiresAt)}
+                  Inició {formatDateTime(session.createdAt)} ·{" "}
+                  {session.expiresAt
+                    ? `vence ${formatDateTime(session.expiresAt)}`
+                    : "no vence"}
                 </p>
               </div>
 

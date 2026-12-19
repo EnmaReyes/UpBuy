@@ -24,7 +24,8 @@ const router = express.Router();
 router.post("/register", registerLimiter, register);
 router.post("/login", authLimiter, login);
 router.post("/logout", logout);
-router.get("/me", me);
+// requireAuth valida la cuenta y renueva la cookie de forma deslizante.
+router.get("/me", requireAuth, me);
 router.post("/google", authLimiter, googleLogin);
 router.post("/facebook", authLimiter, facebookLogin);
 
